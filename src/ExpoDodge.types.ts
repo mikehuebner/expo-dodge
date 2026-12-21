@@ -36,7 +36,7 @@ export type Regions = {
   /** The window's safe area, which includes the vertical bar while it shows. */
   safeArea: Insets;
   /**
-   * How long UIKit animates this change, in seconds. Match it, for example with
+   * How long the system animates this change, in seconds. Match it, for example with
    * `withTiming(value, { duration: regions.duration * 1000 })`, to move in step with the system.
    * 0 when the change applies at once or follows a gesture frame by frame.
    */

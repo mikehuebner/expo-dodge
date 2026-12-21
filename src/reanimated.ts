@@ -1,6 +1,6 @@
 import { type EventSubscription, installOnUIRuntime } from 'expo';
 import { useEffect } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
 import {
   type SharedValue,
   useAnimatedReaction,
@@ -33,7 +33,8 @@ export function addRegionsWorkletListener(
   if (!native) {
     return { remove() {} };
   }
-  if (!isInstalledOnUIRuntime) {
+  // On web, worklets run on the JS thread and there is no UI runtime to install on.
+  if (!isInstalledOnUIRuntime && Platform.OS !== 'web') {
     installOnUIRuntime(getUIRuntimeHolder());
     isInstalledOnUIRuntime = true;
   }

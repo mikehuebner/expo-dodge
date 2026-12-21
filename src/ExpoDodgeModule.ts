@@ -14,5 +14,5 @@ declare class ExpoDodgeModule extends NativeModule<Events> {
   removeWorkletListener(id: number): void;
 }
 
-/** `null` on Android, web and in builds without the native module. */
+/** `null` in builds without the native module, such as Expo Go. Web uses `ExpoDodgeModule.web.ts`. */
 export default requireOptionalNativeModule<ExpoDodgeModule>('ExpoDodge');

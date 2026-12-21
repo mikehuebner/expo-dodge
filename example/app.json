@@ -10,6 +10,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "dev.expododge.example"
     },
+    "android": {
+      "package": "dev.expododge.example"
+    },
     "experiments": {
       "autolinkingModuleResolution": true
     }

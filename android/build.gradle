@@ -1,0 +1,16 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'dev.expododge'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.dodge"
+}
+
+dependencies {
+  // Reports where a foldable's hinge or fold sits in the window.
+  implementation "androidx.window:window:1.5.1"
+}

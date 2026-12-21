@@ -16,7 +16,9 @@
     "react-native-reanimated",
     "fold",
     "hinge",
-    "status-bar"
+    "status-bar",
+    "android",
+    "web"
   ],
   "license": "MIT",
   "author": "Mike Huebner",
@@ -48,7 +50,11 @@
     "build",
     "src",
     "ios",
+    "android",
     "expo-module.config.json",
+    "!android/build",
+    "!android/.gradle",
+    "!android/.cxx",
     "!**/__tests__"
   ],
   "scripts": {

@@ -3,21 +3,15 @@ import { useEffect, useState } from 'react';
 
 import type { Regions, RegionsChangeEvent } from './ExpoDodge.types';
 import ExpoDodge from './ExpoDodgeModule';
+import { emptyRegions, sameRegions } from './regions';
 
 export type { Insets, Rect, Region, Regions, RegionsChangeEvent } from './ExpoDodge.types';
-
-/** What platforms without reserved regions report: nothing reserved and no safe area. */
-export const emptyRegions: Regions = {
-  occlusions: [],
-  divisions: [],
-  verticalBar: null,
-  safeArea: { top: 0, left: 0, bottom: 0, right: 0 },
-  duration: 0,
-};
+export { emptyRegions } from './regions';
 
 /**
- * Whether this build and OS can report reserved regions: iOS 27.1 or later, built with the iOS
- * 27.1 SDK. It does not mean the device has any. Always `false` on Android and web.
+ * Whether this build and OS can report occlusions: iOS 27.1 or later built with the iOS 27.1 SDK,
+ * or Android. It does not mean the device has any. `false` on web, which reports only the safe
+ * area and the fold.
  */
 export function isAvailable(): boolean {
   return ExpoDodge?.isAvailable ?? false;
@@ -58,8 +52,4 @@ export function useRegions(): Regions {
     return () => subscription.remove();
   }, []);
   return regions;
-}
-
-function sameRegions(a: Regions, b: Regions): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
 }
