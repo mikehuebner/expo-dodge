@@ -39,15 +39,15 @@ npx expo install expo-dodge
 ### In an animation (UI thread)
 
 ```tsx
-import { useAnimatedRegions } from 'expo-dodge/reanimated';
-import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import { useAnimatedRegions, withSystemTiming } from 'expo-dodge/reanimated';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 function Controls() {
   const regions = useAnimatedRegions();
   const style = useAnimatedStyle(() => {
-    const { safeArea, duration } = regions.get();
+    const current = regions.get();
     return {
-      transform: [{ translateX: withTiming(safeArea.left, { duration: duration * 1000 }) }],
+      transform: [{ translateX: withSystemTiming(current.safeArea.left, current) }],
     };
   });
   return <Animated.View style={style}>{/* … */}</Animated.View>;
@@ -56,12 +56,17 @@ function Controls() {
 
 Animate `transform` and `opacity` from the regions, so dodging never triggers a layout pass.
 
+`withSystemTiming` moves in step with the system: on iOS it replays the curve UIKit animates the
+change with, from the moment UIKit started it, which is often a frame or more before the change
+reaches you. Where there is no curve to follow (Android, web, changes UIKit doesn't animate), it falls
+back to `withTiming` over `duration`.
+
 ### A row, a footer or a toolbar that clears what overlaps it
 
 Most UI only needs to dodge what sits beside it. `useSideClearance` takes a band of the screen and
-returns how far to keep in from each side, as shared values that ease to each new clearance. A row
-below the iPhone Duo's status column keeps the full width, and one scrolling up beside it makes room
-as it gets there.
+returns how far to keep in from each side, as shared values. A row below the iPhone Duo's status
+column keeps the full width, and one scrolling up toward it starts stepping aside 32 points early, in
+step with the scroll, so it is already clear when it gets there.
 
 ```tsx
 import { useSideClearance } from 'expo-dodge/reanimated';
@@ -78,9 +83,10 @@ function Row({ index, scrollOffset }: { index: number; scrollOffset: SharedValue
 ```
 
 For a bar on the keyboard, derive `top` from the keyboard's height instead. Changes the system makes,
-such as the rail moving on rotation, follow UIKit's timing; changes from the band moving take 220 ms
-(`{ duration }` sets it). The first value and every change under Reduce Motion land at once. For the
-raw numbers in your own worklet, call `sideClearance(regions, top, height, screenWidth)`.
+such as the rail moving on rotation, follow UIKit's timing. `{ lead }` sets how early the band starts
+stepping aside; with `lead: 0` it steps aside only once it overlaps, over 220 ms (`{ duration }` sets
+it). The first value and every change under Reduce Motion land at once. For the raw numbers in your
+own worklet, call `sideClearance(regions, top, height, screenWidth, lead?)`.
 
 ### Your own worklet
 
@@ -112,17 +118,18 @@ Fine for choosing a layout. For anything that moves, use the Reanimated API.
 
 ## API
 
-| Export                                             | From                    | What it does                                                   |
-| -------------------------------------------------- | ----------------------- | -------------------------------------------------------------- |
-| `useAnimatedRegions()`                             | `expo-dodge/reanimated` | Shared value with the live regions, updated on the UI thread.  |
-| `useSideClearance(top, height, options?)`          | `expo-dodge/reanimated` | Animated room to keep on each side of a band of the screen.    |
-| `sideClearance(regions, top, height, screenWidth)` | `expo-dodge/reanimated` | The same, as a worklet returning plain numbers.                |
-| `addRegionsWorkletListener(worklet)`               | `expo-dodge/reanimated` | Runs a worklet on the UI thread on every change.               |
-| `useRegions()`                                     | `expo-dodge`            | The regions as React state.                                    |
-| `addRegionsListener(listener)`                     | `expo-dodge`            | JS-thread change listener.                                     |
-| `getRegions()`                                     | `expo-dodge`            | The current regions, synchronously.                            |
-| `isAvailable()`                                    | `expo-dodge`            | Whether this build and OS can report occlusions.               |
-| `emptyRegions`                                     | `expo-dodge`            | What builds without the native module report, such as Expo Go. |
+| Export                                                    | From                    | What it does                                                   |
+| --------------------------------------------------------- | ----------------------- | -------------------------------------------------------------- |
+| `useAnimatedRegions()`                                    | `expo-dodge/reanimated` | Shared value with the live regions, updated on the UI thread.  |
+| `withSystemTiming(toValue, regions)`                      | `expo-dodge/reanimated` | Animates a value in step with the system's own animation.      |
+| `useSideClearance(top, height, options?)`                 | `expo-dodge/reanimated` | Animated room to keep on each side of a band of the screen.    |
+| `sideClearance(regions, top, height, screenWidth, lead?)` | `expo-dodge/reanimated` | The same, as a worklet returning plain numbers.                |
+| `addRegionsWorkletListener(worklet)`                      | `expo-dodge/reanimated` | Runs a worklet on the UI thread on every change.               |
+| `useRegions()`                                            | `expo-dodge`            | The regions as React state.                                    |
+| `addRegionsListener(listener)`                            | `expo-dodge`            | JS-thread change listener.                                     |
+| `getRegions()`                                            | `expo-dodge`            | The current regions, synchronously.                            |
+| `isAvailable()`                                           | `expo-dodge`            | Whether this build and OS can report occlusions.               |
+| `emptyRegions`                                            | `expo-dodge`            | What builds without the native module report, such as Expo Go. |
 
 All frames are in points (dp on Android, CSS pixels on web), in the root view's (key window's) coordinates, left to right. `verticalBar` is resolved to `'left'` or `'right'` for right-to-left layouts too.
 
@@ -132,13 +139,19 @@ type Regions = {
   divisions: { frame: Rect; margins: Insets }[];
   verticalBar: 'left' | 'right' | null;
   safeArea: Insets;
-  duration: number; // seconds
+  duration: number; // seconds until the system's animation of this change ends
+  // iOS only, otherwise null. beginTime is CACurrentMediaTime seconds; curve is cubic-bezier().
+  animation: {
+    beginTime: number;
+    duration: number;
+    curve: [number, number, number, number];
+  } | null;
 };
 ```
 
 ## How it works
 
-UIKit posts no notification when reserved regions move. The module adds an invisible view that fills the key window and re-reads the regions when UIKit lays it out or changes its safe area, when a trait that moves the vertical bar changes, and on hinge updates. UIKit moves these in separate callbacks, so the module reads once when the run loop turn ends and reports where they landed, with the longest animation duration seen that turn. After each change a display link keeps reading every frame until the values hold still for 12 frames, then stops.
+UIKit posts no notification when reserved regions move. The module adds an invisible view that fills the key window and re-reads the regions when UIKit lays it out or changes its safe area, when a trait that moves the vertical bar changes, and on hinge updates. UIKit moves these in separate callbacks, so the module reads once when the run loop turn ends and reports where they landed, with the longest animation duration seen that turn and the Core Animation animation UIKit attached to the invisible view. After each change a display link keeps reading every frame until the values hold still for 12 frames, then stops. Changes it finds while UIKit's animation still runs carry that animation and the time left, so listeners keep animating instead of jumping.
 
 On Android an invisible view in the window's decor view receives the window insets, and Jetpack WindowManager reports folds. A system bar animation gives the change its duration. On web the module re-reads on `resize`, and worklets run on the JS thread, as all Reanimated worklets do there.
 

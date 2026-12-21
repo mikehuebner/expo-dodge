@@ -7,11 +7,12 @@ export const emptyRegions: Regions = {
   verticalBar: null,
   safeArea: { top: 0, left: 0, bottom: 0, right: 0 },
   duration: 0,
+  animation: null,
 };
 
 /**
- * Whether two readings describe the same layout. `duration` is left out, as on iOS, since the same
- * layout can arrive with or without an animation.
+ * Whether two readings describe the same layout. `duration` and `animation` are left out, as on
+ * iOS, since the same layout can arrive with or without an animation.
  */
 export function sameRegions(a: Regions, b: Regions): boolean {
   return (

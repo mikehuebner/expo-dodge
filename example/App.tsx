@@ -1,5 +1,5 @@
 import { isAvailable, useRegions, type Region, type Regions } from 'expo-dodge';
-import { useAnimatedRegions, useSideClearance } from 'expo-dodge/reanimated';
+import { useAnimatedRegions, useSideClearance, withSystemTiming } from 'expo-dodge/reanimated';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -9,7 +9,6 @@ import Animated, {
   useAnimatedStyle,
   useDerivedValue,
   useScrollOffset,
-  withTiming,
 } from 'react-native-reanimated';
 
 // Enough slots for every region a current device reports; unused slots stay hidden.
@@ -56,13 +55,13 @@ export default function App() {
 /** The safe area, drawn as an outline that follows the rail as it moves. */
 function SafeAreaOutline({ regions }: { regions: SharedValue<Regions> }) {
   const style = useAnimatedStyle(() => {
-    const { safeArea, duration } = regions.get();
-    const timing = { duration: duration * 1000 };
+    const current = regions.get();
+    const { safeArea } = current;
     return {
-      top: withTiming(safeArea.top, timing),
-      left: withTiming(safeArea.left, timing),
-      bottom: withTiming(safeArea.bottom, timing),
-      right: withTiming(safeArea.right, timing),
+      top: withSystemTiming(safeArea.top, current),
+      left: withSystemTiming(safeArea.left, current),
+      bottom: withSystemTiming(safeArea.bottom, current),
+      right: withSystemTiming(safeArea.right, current),
     };
   });
   return <Animated.View pointerEvents="none" style={[styles.safeArea, style]} />;
@@ -137,24 +136,24 @@ function DodgingBar({
     return { left, right };
   });
 
-  const timing = useDerivedValue(() => ({ duration: regions.get().duration * 1000 }));
-
   // Scaling instead of setting a width keeps the stretch off the layout pass.
   const pillStyle = useAnimatedStyle(() => {
+    const current = regions.get();
     const { left, right } = clearance.get();
     const room = Math.max(right - left, 0);
     return {
       transform: [
-        { translateX: withTiming(left - gutter - (barWidth - room) / 2, timing.get()) },
-        { scaleX: withTiming(room / barWidth, timing.get()) },
+        { translateX: withSystemTiming(left - gutter - (barWidth - room) / 2, current) },
+        { scaleX: withSystemTiming(room / barWidth, current) },
       ],
     };
   });
   // Moved rather than scaled, so the text never stretches with the pill.
   const labelStyle = useAnimatedStyle(() => {
+    const current = regions.get();
     const { left, right } = clearance.get();
     return {
-      transform: [{ translateX: withTiming((left + right - width) / 2, timing.get()) }],
+      transform: [{ translateX: withSystemTiming((left + right - width) / 2, current) }],
     };
   });
 

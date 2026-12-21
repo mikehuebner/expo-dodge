@@ -5,7 +5,14 @@ import type { Regions, RegionsChangeEvent } from './ExpoDodge.types';
 import ExpoDodge from './ExpoDodgeModule';
 import { emptyRegions, sameRegions } from './regions';
 
-export type { Insets, Rect, Region, Regions, RegionsChangeEvent } from './ExpoDodge.types';
+export type {
+  Insets,
+  Rect,
+  Region,
+  Regions,
+  RegionsAnimation,
+  RegionsChangeEvent,
+} from './ExpoDodge.types';
 export { emptyRegions } from './regions';
 
 /**

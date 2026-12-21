@@ -36,6 +36,8 @@ internal data class Regions(
     "divisions" to divisions.map(Region::toMap),
     "verticalBar" to null,
     "safeArea" to safeArea.toMap(),
-    "duration" to duration
+    "duration" to duration,
+    // Android's inset animations expose an interpolator object, not a curve to replay.
+    "animation" to null
   )
 }

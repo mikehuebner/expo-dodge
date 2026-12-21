@@ -17,9 +17,10 @@ internal struct Regions: Equatable {
   var divisions: [Region] = []
   var verticalBar: String?
   var safeArea: UIEdgeInsets = .zero
-  /// Seconds UIKit animates this change over, or 0 when it applies at once. Left out of equality,
-  /// since the same layout can arrive with or without an animation.
+  /// Seconds until UIKit's animation of this change ends, or 0 when it applies at once. Left out of
+  /// equality with `animation`, since the same layout can arrive with or without an animation.
   var duration: Double = 0
+  var animation: RegionsAnimation?
 
   static func == (lhs: Regions, rhs: Regions) -> Bool {
     return lhs.occlusions == rhs.occlusions
@@ -35,7 +36,60 @@ internal struct Regions: Equatable {
       "verticalBar": verticalBar ?? NSNull(),
       "safeArea": safeArea.dictionary,
       "duration": duration,
+      "animation": animation?.dictionary ?? NSNull(),
     ]
+  }
+}
+
+/// The Core Animation timing animation UIKit moves a change with, for listeners to replay.
+internal struct RegionsAnimation {
+  /// On the `CACurrentMediaTime` clock, which Reanimated's frame timestamps share.
+  let beginTime: CFTimeInterval
+  let duration: CFTimeInterval
+  /// Cubic Bézier control points x1, y1, x2, y2.
+  let curve: [Double]
+
+  var endTime: CFTimeInterval {
+    return beginTime + duration
+  }
+
+  var dictionary: [String: Any] {
+    return ["beginTime": beginTime, "duration": duration, "curve": curve]
+  }
+
+  /// Reads the longest plain timing animation on `layer`. Springs and animations with a changed
+  /// speed, offset or repeat don't follow a single curve from `beginTime`, so they are skipped.
+  init?(on layer: CALayer) {
+    var longest: CABasicAnimation?
+    for key in layer.animationKeys() ?? [] {
+      guard let animation = layer.animation(forKey: key) as? CABasicAnimation,
+        !(animation is CASpringAnimation),
+        animation.speed == 1,
+        animation.timeOffset == 0,
+        animation.repeatCount == 0,
+        !animation.autoreverses,
+        animation.duration > (longest?.duration ?? 0)
+      else {
+        continue
+      }
+      longest = animation
+    }
+    guard let longest else {
+      return nil
+    }
+    // Core Animation stamps the start when it commits the animation, so 0 means it starts now.
+    beginTime =
+      longest.beginTime > 0 ? layer.convertTime(longest.beginTime, to: nil) : CACurrentMediaTime()
+    duration = longest.duration
+    guard let timing = longest.timingFunction else {
+      curve = [0, 0, 1, 1]
+      return
+    }
+    var first = [Float](repeating: 0, count: 2)
+    var second = [Float](repeating: 0, count: 2)
+    timing.getControlPoint(at: 1, values: &first)
+    timing.getControlPoint(at: 2, values: &second)
+    curve = (first + second).map(Double.init)
   }
 }
 
@@ -72,12 +126,15 @@ internal final class RegionsObserver: NSObject {
   private var flushObserver: CFRunLoopObserver?
   /// The longest animation any change in the current turn ran inside.
   private var pendingDuration: Double = 0
+  /// The system animation of the last reported change, while it runs.
+  private var running: (animation: RegionsAnimation?, endTime: CFTimeInterval)?
 
-  /// The latest regions. `duration` is 0 here, since it only describes the change that was
-  /// reported and would be stale for someone reading later.
+  /// The latest regions. `duration` and `animation` are cleared here, since they only describe the
+  /// change that was reported and would be stale for someone reading later.
   var regions: Regions {
     var regions = lock.withLock { current }
     regions.duration = 0
+    regions.animation = nil
     return regions
   }
 
@@ -126,6 +183,7 @@ internal final class RegionsObserver: NSObject {
   func detach() {
     cancelFlush()
     stopFollowing()
+    running = nil
     stopObservingTraits?()
     stopObservingTraits = nil
     probe?.removeFromSuperview()
@@ -167,10 +225,40 @@ internal final class RegionsObserver: NSObject {
       return
     }
     var next = read(window)
-    next.duration = duration
+    if duration > 0 {
+      let now = CACurrentMediaTime()
+      // The probe fills the window, so UIKit animates it with the same animation as the change.
+      let animation = probe.flatMap { RegionsAnimation(on: $0.layer) }
+      let endTime = animation?.endTime ?? now + duration
+      next.duration = max(endTime - now, 0)
+      next.animation = animation
+      if store(next) {
+        running = (animation, endTime)
+        startFollowing()
+      }
+      return
+    }
+    joinRunningAnimation(&next)
     if store(next) {
       startFollowing()
     }
+  }
+
+  /// Gives a change that lands while the last reported animation still runs the time left and the
+  /// same animation. UIKit updates some regions a frame or two after the rest, and reporting those
+  /// with no duration would make listeners cut the running animation short and jump.
+  @MainActor
+  private func joinRunningAnimation(_ regions: inout Regions) {
+    guard let running else {
+      return
+    }
+    let left = running.endTime - CACurrentMediaTime()
+    guard left > 0 else {
+      self.running = nil
+      return
+    }
+    regions.duration = left
+    regions.animation = running.animation
   }
 
   @MainActor
@@ -224,7 +312,9 @@ internal final class RegionsObserver: NSObject {
     guard flushObserver == nil else {
       return
     }
-    if store(read(window)) {
+    var next = read(window)
+    joinRunningAnimation(&next)
+    if store(next) {
       stillFrames = 0
       return
     }
