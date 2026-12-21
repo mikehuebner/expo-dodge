@@ -8,6 +8,7 @@
     "expo-status-bar": "~59.0.0",
     "react": "19.3.0",
     "react-native": "0.89.1",
+    "react-native-keyboard-controller": "1.25.0",
     "react-native-reanimated": "4.8.1",
     "react-native-worklets": "0.14.1"
   },

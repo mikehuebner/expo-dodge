@@ -1,32 +1,57 @@
 import { isAvailable, useRegions, type Region, type Regions } from 'expo-dodge';
-import { useAnimatedRegions, useSideClearance, withSystemTiming } from 'expo-dodge/reanimated';
+import { useAnimatedRegions, withSystemTiming } from 'expo-dodge/reanimated';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import Animated, {
   type SharedValue,
-  useAnimatedRef,
   useAnimatedStyle,
   useDerivedValue,
-  useScrollOffset,
 } from 'react-native-reanimated';
+
+import { KeyboardDemo, toolbarSpace } from './demos/keyboard';
+import { useKeyboardMotion } from './demos/keyboard-motion';
+import { ListDemo } from './demos/list';
+import { gutter } from './demos/row';
+import { SheetDemo } from './demos/sheet';
 
 // Enough slots for every region a current device reports; unused slots stay hidden.
 const slots = [0, 1, 2, 3];
-const gutter = 16;
 const barHeight = 44;
-const rowHeight = 56;
-const rows = Array.from({ length: 40 }, (_, index) => index);
+const controlsBottom = 48;
+
+const demos = {
+  bars: { name: 'Bars', next: 'list' },
+  list: { name: 'List', next: 'keyboard' },
+  keyboard: { name: 'Keyboard', next: 'sheet' },
+  sheet: { name: 'Sheet', next: 'bars' },
+} as const;
+type Demo = keyof typeof demos;
+
+// How early rows start stepping aside, in points. 0 is the timed step on overlap, to compare.
+const leads = [32, 64, 0];
 
 export default function App() {
+  return (
+    <KeyboardProvider statusBarTranslucent navigationBarTranslucent>
+      <Demos />
+    </KeyboardProvider>
+  );
+}
+
+function Demos() {
   const regions = useAnimatedRegions();
   const [showDetails, setShowDetails] = useState(true);
-  const [demo, setDemo] = useState<'bars' | 'scroll'>('bars');
+  const [demo, setDemo] = useState<Demo>('bars');
+  const [lead, setLead] = useState(leads[0]);
 
   return (
     <View style={styles.screen}>
       <StatusBar style="auto" />
-      {demo === 'scroll' ? <ScrollDemo /> : null}
+      {demo === 'list' ? <ListDemo lead={lead} /> : null}
+      {demo === 'keyboard' ? <KeyboardDemo lead={lead} /> : null}
+      {demo === 'sheet' ? <SheetDemo lead={lead} /> : null}
       <SafeAreaOutline regions={regions} />
       {slots.map((index) => (
         <RegionBox key={`o${index}`} regions={regions} kind="occlusions" index={index} />
@@ -43,13 +68,38 @@ export default function App() {
           </Pressable>
         </>
       ) : null}
-      <Pressable
-        style={styles.switch}
-        onPress={() => setDemo((shown) => (shown === 'bars' ? 'scroll' : 'bars'))}>
-        <Text style={styles.switchText}>{demo === 'bars' ? 'Scrolling demo' : 'Bars demo'}</Text>
-      </Pressable>
+      <Controls>
+        {demo === 'bars' ? null : (
+          <Pressable
+            style={[styles.control, styles.leadControl]}
+            accessibilityRole="button"
+            onPress={() => setLead(leads[(leads.indexOf(lead) + 1) % leads.length])}>
+            <Text style={styles.controlText}>Lead {lead}</Text>
+          </Pressable>
+        )}
+        <Pressable
+          style={styles.control}
+          accessibilityRole="button"
+          onPress={() => setDemo(demos[demo].next)}>
+          <Text style={styles.controlText}>{demos[demo].name} ›</Text>
+        </Pressable>
+      </Controls>
     </View>
   );
+}
+
+/** The demo switches, lifted above the keyboard and the keyboard demo's toolbar while it is up. */
+function Controls({ children }: { children: ReactNode }) {
+  const { height: keyboard, progress } = useKeyboardMotion();
+  // The toolbar's room fades in with the keyboard, so the switches rest in place without it.
+  const style = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateY: -Math.max(keyboard.get() + toolbarSpace * progress.get() - controlsBottom, 0),
+      },
+    ],
+  }));
+  return <Animated.View style={[styles.controls, style]}>{children}</Animated.View>;
 }
 
 /** The safe area, drawn as an outline that follows the rail as it moves. */
@@ -165,51 +215,6 @@ function DodgingBar({
   );
 }
 
-/**
- * A list running under the status bar. Each row keeps its label and buttons near the edges and only
- * steps them aside while it scrolls past the camera or the status column, using `useSideClearance`.
- */
-function ScrollDemo() {
-  const scrollRef = useAnimatedRef<Animated.ScrollView>();
-  const offset = useScrollOffset(scrollRef);
-  return (
-    <Animated.ScrollView
-      ref={scrollRef}
-      // Rows start at the very top so they scroll right through the regions.
-      contentInsetAdjustmentBehavior="never"
-      contentContainerStyle={styles.list}>
-      {rows.map((index) => (
-        <DodgingRow key={index} offset={offset} index={index} />
-      ))}
-    </Animated.ScrollView>
-  );
-}
-
-function DodgingRow({ offset, index }: { offset: SharedValue<number>; index: number }) {
-  // The list starts at the screen's top, so a row's place on screen is its place in the list less
-  // how far the list has scrolled.
-  const top = useDerivedValue(() => index * rowHeight - offset.get());
-  const { left, right } = useSideClearance(top, rowHeight);
-  // The row already keeps a gutter from each edge, so it only moves for what's left over.
-  const labelStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: Math.max(left.get() - gutter, 0) }],
-  }));
-  const buttonsStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: -Math.max(right.get() - gutter, 0) }],
-  }));
-  return (
-    <View style={[styles.row, index % 2 === 1 && styles.rowAlt]}>
-      <Animated.View style={[styles.chip, labelStyle]}>
-        <Text style={styles.chipText}>Row {index + 1}</Text>
-      </Animated.View>
-      <Animated.View style={[styles.buttons, buttonsStyle]}>
-        <View style={styles.dot} />
-        <View style={styles.dot} />
-      </Animated.View>
-    </View>
-  );
-}
-
 /** The raw values on the JS thread, re-rendered on every change. */
 function Details() {
   const regions = useRegions();
@@ -289,51 +294,25 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: 'rgba(255, 255, 255, 0.9)',
   },
-  switch: {
+  controls: {
     position: 'absolute',
     right: gutter,
-    bottom: 48,
+    bottom: controlsBottom,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  control: {
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 22,
     backgroundColor: '#007aff',
   },
-  switchText: {
+  leadControl: {
+    backgroundColor: '#5856d6',
+  },
+  controlText: {
     color: '#fff',
     fontWeight: '600',
-  },
-  list: {
-    paddingBottom: 160,
-  },
-  row: {
-    height: rowHeight,
-    paddingHorizontal: gutter,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  rowAlt: {
-    backgroundColor: 'rgba(0, 0, 0, 0.04)',
-  },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 16,
-    backgroundColor: '#1c1c1e',
-  },
-  chipText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  buttons: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  dot: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#1c1c1e',
   },
   detailsScroll: {
     flexGrow: 0,
