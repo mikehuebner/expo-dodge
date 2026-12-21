@@ -96,9 +96,10 @@ internal struct RegionsAnimation {
 /// Watches the key window and reports whenever a reserved region, the vertical bar or the safe
 /// area changes. UIKit posts no notification for reserved regions, so the observer re-reads them
 /// whenever something that can move them happens: a layout or safe-area change of a probe view that
-/// fills the window, a vertical bar trait change, or a hinge update. After each change a display
-/// link keeps reading every frame until the regions hold still, which follows moves that UIKit
-/// drives frame by frame, and then stops so an idle app pays nothing.
+/// fills the window, a vertical bar trait change, a change of the window scene's geometry, or a
+/// hinge update. After each change a display link keeps reading every frame until the regions hold
+/// still, which follows moves that UIKit drives frame by frame, and then stops so an idle app pays
+/// nothing.
 internal final class RegionsObserver: NSObject {
   static var isAvailable: Bool {
     // 9127.0.85 is the UIKit version in the iOS 27.1 SDK, the first with reserved regions. Checking
@@ -120,6 +121,7 @@ internal final class RegionsObserver: NSObject {
   private var current = Regions()
   private var probe: ProbeView?
   private var stopObservingTraits: (() -> Void)?
+  private var geometryObservation: NSKeyValueObservation?
   private var displayLink: CADisplayLink?
   private var stillFrames = 0
   /// Set while a read is scheduled for the end of the current run loop turn.
@@ -158,6 +160,18 @@ internal final class RegionsObserver: NSObject {
     window.insertSubview(probe, at: 0)
     self.probe = probe
 
+    // UIKit can move the regions just after it reports a turn or a fold, so these keep reading for a
+    // few frames even if nothing changed yet.
+    let follow: @MainActor () -> Void = { [weak self] in
+      self?.refresh()
+      self?.startFollowing()
+    }
+    // Turning from one landscape side straight to the other moves the camera across without changing
+    // the window's size or safe area, so the probe never hears of it.
+    geometryObservation = window.windowScene?.observe(\.effectiveGeometry) { _, _ in
+      MainActor.assumeIsolated(follow)
+    }
+
     #if canImport(UIKit, _version: 9127.0.85)
     if #available(iOS 27.1, *) {
       let registration = window.registerForTraitChanges(
@@ -169,9 +183,7 @@ internal final class RegionsObserver: NSObject {
         window?.unregisterForTraitChanges(registration)
       }
       // Folding moves the division without always resizing the window.
-      probe.addInteraction(UIHingeInteraction { [weak self] _, _ in
-        self?.refresh()
-      })
+      probe.addInteraction(UIHingeInteraction { _, _ in follow() })
     }
     #endif
 
@@ -186,6 +198,7 @@ internal final class RegionsObserver: NSObject {
     running = nil
     stopObservingTraits?()
     stopObservingTraits = nil
+    geometryObservation = nil
     probe?.removeFromSuperview()
     probe = nil
   }
