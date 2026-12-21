@@ -68,6 +68,10 @@ internal final class RegionsObserver: NSObject {
   private var stopObservingTraits: (() -> Void)?
   private var displayLink: CADisplayLink?
   private var stillFrames = 0
+  /// Set while a read is scheduled for the end of the current run loop turn.
+  private var flushObserver: CFRunLoopObserver?
+  /// The longest animation any change in the current turn ran inside.
+  private var pendingDuration: Double = 0
 
   /// The latest regions. `duration` is 0 here, since it only describes the change that was
   /// reported and would be stale for someone reading later.
@@ -83,7 +87,7 @@ internal final class RegionsObserver: NSObject {
       return
     }
     if let probe, probe.window === window {
-      refresh()
+      flush()
       return
     }
     detach()
@@ -114,11 +118,13 @@ internal final class RegionsObserver: NSObject {
     }
     #endif
 
-    refresh()
+    // Read at once, so the regions are there for the first `getRegions` call.
+    flush()
   }
 
   @MainActor
   func detach() {
+    cancelFlush()
     stopFollowing()
     stopObservingTraits?()
     stopObservingTraits = nil
@@ -126,16 +132,53 @@ internal final class RegionsObserver: NSObject {
     probe = nil
   }
 
+  /// Schedules a read for the end of the current run loop turn. UIKit moves the regions, the safe
+  /// area and the vertical bar in separate callbacks of one turn, with half-updated values in
+  /// between, such as the safe area on the new side while the bar still reports the old one.
+  /// Reading once when the turn ends reports only where they land, with the longest animation any
+  /// of those callbacks ran inside.
   @MainActor
   private func refresh() {
+    pendingDuration = max(pendingDuration, UIView.inheritedAnimationDuration)
+    guard flushObserver == nil else {
+      return
+    }
+    // Ordered after Core Animation's commit (2000000), which runs layout and can move them again.
+    let observer = CFRunLoopObserverCreateWithHandler(
+      nil,
+      CFRunLoopActivity.beforeWaiting.rawValue | CFRunLoopActivity.exit.rawValue,
+      false,
+      2_000_001
+    ) { [weak self] _, _ in
+      MainActor.assumeIsolated {
+        self?.flush()
+      }
+    }
+    CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+    flushObserver = observer
+  }
+
+  @MainActor
+  private func flush() {
+    cancelFlush()
+    let duration = pendingDuration
+    pendingDuration = 0
     guard let window = probe?.window else {
       return
     }
     var next = read(window)
-    next.duration = UIView.inheritedAnimationDuration
+    next.duration = duration
     if store(next) {
       startFollowing()
     }
+  }
+
+  @MainActor
+  private func cancelFlush() {
+    if let flushObserver {
+      CFRunLoopObserverInvalidate(flushObserver)
+    }
+    flushObserver = nil
   }
 
   /// Saves the regions and reports them when they changed. Returns whether they changed.
@@ -175,6 +218,10 @@ internal final class RegionsObserver: NSObject {
   private func follow() {
     guard let window = probe?.window else {
       stopFollowing()
+      return
+    }
+    // A change this turn is read when the turn ends, with its animation's duration.
+    guard flushObserver == nil else {
       return
     }
     if store(read(window)) {
