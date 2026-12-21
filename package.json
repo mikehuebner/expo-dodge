@@ -1,6 +1,6 @@
 {
   "name": "expo-dodge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Live positions of the camera island, the iPhone Duo's status bar rail, the fold and the safe area, delivered to Reanimated on the UI thread so animations can dodge them as they move.",
   "keywords": [
     "expo",
