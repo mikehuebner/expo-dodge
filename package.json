@@ -14,6 +14,14 @@
   ],
   "license": "MIT",
   "author": "Mike Huebner",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mikehuebner/expo-dodge.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mikehuebner/expo-dodge/issues"
+  },
+  "homepage": "https://github.com/mikehuebner/expo-dodge#readme",
   "sideEffects": false,
   "main": "build/index.js",
   "types": "build/index.d.ts",
