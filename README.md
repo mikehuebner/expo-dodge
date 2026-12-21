@@ -1,0 +1,118 @@
+# expo-dodge
+
+Live positions of the camera island, the iPhone Duo's status bar rail, the fold and the safe area, delivered to Reanimated on the UI thread. Use it to move UI out of their way in the same frame the system moves them.
+
+- **Occlusions**: where the system hides content, such as the Dynamic Island, wherever it sits on the current device and orientation.
+- **Divisions**: seams that split the display, such as the fold of an unfolded iPhone Duo.
+- **Vertical bar**: which side holds the status bar column on devices like the iPhone Duo, or `null` while it runs along the top.
+- **Safe area**: the window's insets, which include the vertical bar while it shows.
+- **Duration**: how long UIKit animates the change, so you can move in step.
+
+## Why
+
+`react-native-safe-area-context` and `expo-status-bar` report these values on the JS thread, after a render. When the rail slides from one side to the other, or the fold opens, anything that reads them lags the system by a frame or more. `expo-dodge` runs your worklet on the UI thread in the frame UIKit makes the change, with no JS hop, and keeps reading every frame while the system animates, then stops so an idle app pays nothing.
+
+## Requirements
+
+- Expo SDK 58 or later, with the New Architecture.
+- Reserved regions and the vertical bar need the iOS 27.1 SDK (Xcode 27.1) and an iOS 27.1 device or simulator. Older iOS still reports the safe area.
+- Android and web report `emptyRegions` for now.
+- `expo-dodge/reanimated` needs `react-native-reanimated` 4 and `react-native-worklets`.
+
+This package has native code, so it needs a development build; it does not run in Expo Go.
+
+## Install
+
+```sh
+npx expo install expo-dodge
+```
+
+## Use
+
+### In an animation (UI thread)
+
+```tsx
+import { useAnimatedRegions } from 'expo-dodge/reanimated';
+import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
+
+function Controls() {
+  const regions = useAnimatedRegions();
+  const style = useAnimatedStyle(() => {
+    const { safeArea, duration } = regions.get();
+    return {
+      transform: [{ translateX: withTiming(safeArea.left, { duration: duration * 1000 }) }],
+    };
+  });
+  return <Animated.View style={style}>{/* … */}</Animated.View>;
+}
+```
+
+Animate `transform` and `opacity` from the regions, so dodging never triggers a layout pass.
+
+For your own worklet instead of a shared value:
+
+```ts
+import { addRegionsWorkletListener } from 'expo-dodge/reanimated';
+
+const subscription = addRegionsWorkletListener((regions) => {
+  'worklet';
+  offset.set(regions.verticalBar === 'left' ? regions.safeArea.left : 0);
+});
+// later
+subscription.remove();
+```
+
+The worklet also runs once with the current regions right after you subscribe.
+
+### In React state (JS thread)
+
+```tsx
+import { useRegions } from 'expo-dodge';
+
+const { verticalBar, divisions } = useRegions();
+const twoPanes = divisions.length > 0;
+```
+
+Fine for choosing a layout. For anything that moves, use the Reanimated API.
+
+## API
+
+| Export | From | What it does |
+| --- | --- | --- |
+| `useAnimatedRegions()` | `expo-dodge/reanimated` | Shared value with the live regions, updated on the UI thread. |
+| `addRegionsWorkletListener(worklet)` | `expo-dodge/reanimated` | Runs a worklet on the UI thread on every change. |
+| `useRegions()` | `expo-dodge` | The regions as React state. |
+| `addRegionsListener(listener)` | `expo-dodge` | JS-thread change listener. |
+| `getRegions()` | `expo-dodge` | The current regions, synchronously. |
+| `isAvailable()` | `expo-dodge` | Whether this build and OS can report reserved regions. |
+| `emptyRegions` | `expo-dodge` | What platforms without regions report. |
+
+All frames are in points, in the root view's (key window's) coordinates, left to right. `verticalBar` is resolved to `'left'` or `'right'` for right-to-left layouts too.
+
+```ts
+type Regions = {
+  occlusions: { frame: Rect; margins: Insets }[];
+  divisions: { frame: Rect; margins: Insets }[];
+  verticalBar: 'left' | 'right' | null;
+  safeArea: Insets;
+  duration: number; // seconds
+};
+```
+
+## How it works
+
+UIKit posts no notification when reserved regions move. The module adds an invisible view that fills the key window and re-reads the regions when UIKit lays it out or changes its safe area, when a trait that moves the vertical bar changes, and on hinge updates. After each change a display link keeps reading every frame until the values hold still for 12 frames, then stops.
+
+## Example
+
+```sh
+cd example
+pnpm install
+pnpm ios
+```
+
+The example draws the occlusions in red, the divisions in blue and the safe area as a dashed green outline, with a bar that dodges them.
+
+## License
+
+MIT

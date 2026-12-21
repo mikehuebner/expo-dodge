@@ -1,0 +1,3 @@
+# Keeps the example out of the module's workspace, so it installs its own dependencies.
+packages:
+  - '.'

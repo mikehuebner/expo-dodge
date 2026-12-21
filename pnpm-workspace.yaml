@@ -1,0 +1,3 @@
+# Lets collaborators on pnpm versions before 11, which require this field, install the module.
+packages:
+  - '.'

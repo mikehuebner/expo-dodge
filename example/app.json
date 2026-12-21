@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Dodge",
+    "slug": "expo-dodge-example",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.expododge.example"
+    },
+    "experiments": {
+      "autolinkingModuleResolution": true
+    }
+  }
+}
