@@ -1,0 +1,34 @@
+# Typechecks the module and the example on every push to main and every pull request, so a break
+# shows up before a release instead of in the release workflow.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            example/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      # The example uses the API the way the README does, so typechecking it catches a breaking change.
+      - run: pnpm install --frozen-lockfile
+        working-directory: example
+      - run: pnpm exec tsc --noEmit
+        working-directory: example
