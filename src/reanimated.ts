@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { Platform, useWindowDimensions } from 'react-native';
 import {
   type AnimationObject,
+  type DerivedValue,
   defineAnimation,
   Easing,
   type SharedValue,
@@ -14,7 +15,7 @@ import { createSerializable, getUIRuntimeHolder, isWorkletFunction } from 'react
 
 import type { Regions, RegionsChangeEvent } from './ExpoDodge.types';
 import ExpoDodge from './ExpoDodgeModule';
-import { getRegions } from './index';
+import { getRegions, isAvailable } from './index';
 
 let isInstalledOnUIRuntime = false;
 
@@ -190,6 +191,11 @@ export type SideClearanceOptions = {
    * Defaults to 32.
    */
   lead?: number;
+  /**
+   * The room to keep where occlusions aren't reported (iOS before 27.1, builds without the iOS 27.1
+   * SDK, web), followed as it changes. Without it both sides stay 0 there.
+   */
+  fallback?: DerivedValue<SideClearance>;
 };
 
 /**
@@ -197,7 +203,7 @@ export type SideClearanceOptions = {
  * band comes within `lead` points of a region it steps aside in step with its position, so it is
  * clear on arrival. `top` is the band's top edge in screen points, usually derived from a scroll
  * offset or the keyboard's height. The first value lands at once, and under Reduce Motion
- * every change does. Off iOS 27.1 and later, both stay 0.
+ * every change does. Where occlusions aren't reported, it's `fallback`, or 0.
  * @example
  * ```tsx
  * const top = useDerivedValue(() => rowY - scrollOffset.get());
@@ -208,15 +214,19 @@ export type SideClearanceOptions = {
 export function useSideClearance(
   top: SharedValue<number>,
   height: number,
-  { duration = 220, lead = 32 }: SideClearanceOptions = {}
+  { duration = 220, lead = 32, fallback }: SideClearanceOptions = {}
 ): { left: SharedValue<number>; right: SharedValue<number> } {
   const regions = useAnimatedRegions();
+  const available = isAvailable();
   const { width } = useWindowDimensions();
   const left = useSharedValue(0);
   const right = useSharedValue(0);
   useAnimatedReaction(
     () => {
       const current = regions.get();
+      if (!available) {
+        return { ...(fallback ? fallback.get() : { left: 0, right: 0 }), regions: current };
+      }
       return { ...sideClearance(current, top.get(), height, width, lead), regions: current };
     },
     // Compared field by field: the band can move every frame without the clearance changing, and
@@ -226,7 +236,8 @@ export function useSideClearance(
       // Otherwise the band moved, and the regions' duration belongs to an older change.
       const system = next.regions !== previous?.regions && next.regions.duration > 0;
       const move = (to: number) => {
-        if (previous === null) {
+        // A fallback is the caller's own value, animated or not as they choose.
+        if (previous === null || !available) {
           return to;
         }
         if (system) {

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Android: a navigation bar on the left or right side, as three-button navigation sits in landscape, is reported as an occlusion, so `useSideClearance` keeps clear of it.
+- `useSideClearance` takes a `fallback` derived value, followed where occlusions aren't reported (iOS before 27.1, builds without the iOS 27.1 SDK, web) instead of 0.
 
 ## 0.2.0
 

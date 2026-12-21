@@ -89,6 +89,16 @@ stepping aside; with `lead: 0` it steps aside only once it overlaps, over 220 ms
 it). The first value and every change under Reduce Motion land at once. For the raw numbers in your
 own worklet, call `sideClearance(regions, top, height, screenWidth, lead?)`.
 
+Where occlusions aren't reported (iOS before 27.1, a build without the iOS 27.1 SDK, web), both
+sides stay 0. Pass `{ fallback }`, a derived value of `{ left, right }`, to keep room there instead,
+such as the side safe-area insets, which cover the camera and the rail at every height:
+
+```tsx
+const insets = useSafeAreaInsets();
+const fallback = useDerivedValue(() => ({ left: insets.left, right: insets.right }));
+const { left, right } = useSideClearance(top, 56, { fallback });
+```
+
 ### Your own worklet
 
 For your own worklet instead of a shared value:
