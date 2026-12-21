@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Android: a navigation bar on the left or right side, as three-button navigation sits in landscape, is reported as an occlusion, so `useSideClearance` keeps clear of it.
+
 ## 0.2.0
 
 - Expo SDK 59: develops and tests against SDK 59 and React Native 0.89. SDK 58 stays supported.

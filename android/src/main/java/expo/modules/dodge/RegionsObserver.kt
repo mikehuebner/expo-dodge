@@ -21,9 +21,9 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 /**
- * Watches the activity's window and reports whenever the safe area, a display cutout or a fold
- * moves. The safe area and the cutouts come from the window insets, which a probe view in the
- * decor view receives; folds come from Jetpack WindowManager. All work happens on the main thread.
+ * Watches the activity's window and reports whenever the safe area, a display cutout, a side
+ * navigation bar or a fold moves. The safe area, the cutouts and the bars come from the window
+ * insets, which a probe view in the decor view receives; folds come from Jetpack WindowManager. All work happens on the main thread.
  */
 internal class RegionsObserver {
   // Set from the module thread, called on the main thread.
@@ -118,7 +118,9 @@ internal class RegionsObserver {
     pendingDuration = 0.0
     val probe = probe ?: return
     val insets = ViewCompat.getRootWindowInsets(probe) ?: return
-    val next = read(insets, probe.resources.displayMetrics.density).copy(duration = duration)
+    val window = probe.rootView
+    val next = read(insets, window.width, window.height, probe.resources.displayMetrics.density)
+      .copy(duration = duration)
     if (next.sameLayout(current)) {
       return
     }
@@ -126,11 +128,19 @@ internal class RegionsObserver {
     onChange?.invoke(next)
   }
 
-  private fun read(insets: WindowInsetsCompat, density: Float): Regions {
+  private fun read(insets: WindowInsetsCompat, width: Int, height: Int, density: Float): Regions {
     val safe = insets.getInsets(SAFE_AREA_TYPES)
     val cutouts = insets.displayCutout?.boundingRects.orEmpty()
+    // A navigation bar on a side, as three-button navigation sits in landscape, runs the window's
+    // full height and covers content like a cutout. Gesture navigation and a bottom bar leave the
+    // sides free, so they report nothing here.
+    val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+    val sideBars = listOfNotNull(
+      if (nav.left > 0) Rect(0, 0, nav.left, height) else null,
+      if (nav.right > 0) Rect(width - nav.right, 0, width, height) else null
+    )
     return Regions(
-      occlusions = cutouts.map { Region(it.toFrame(density)) },
+      occlusions = (cutouts + sideBars).map { Region(it.toFrame(density)) },
       divisions = folds.map { Region(it.toFrame(density)) },
       safeArea = Edges(
         top = (safe.top / density).toDouble(),

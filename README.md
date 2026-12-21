@@ -16,7 +16,8 @@ Live positions of the camera island, the iPhone Duo's status bar rail, the fold 
 
 - Expo SDK 58 or later, with the New Architecture.
 - Reserved regions and the vertical bar need the iOS 27.1 SDK (Xcode 27.1) and an iOS 27.1 device or simulator. Older iOS still reports the safe area.
-- Android reports display cutouts as occlusions, a separating fold or hinge (half-open, or a
+- Android reports display cutouts, and a navigation bar on the left or right side (three-button
+  navigation in landscape), as occlusions, a separating fold or hinge (half-open, or a
   physical hinge) as a division, and the system bars and cutouts as the safe area. Its
   `verticalBar` is always `null`, and `margins` are zero. Frames are in window coordinates, so
   they line up with your views when the app draws edge to edge, as Expo apps do by default.
