@@ -1,73 +1,64 @@
-import { useSideClearance } from 'expo-dodge/reanimated';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, {
-  type SharedValue,
-  useAnimatedStyle,
-  useDerivedValue,
-} from 'react-native-reanimated';
+import Animated, { type SharedValue, useDerivedValue } from 'react-native-reanimated';
 
-export const gutter = 16;
-export const rowHeight = 56;
+import { gutter, type Motion, useDodge } from './motion';
+
+export const rowHeight = 64;
 
 /**
- * A full-width row that keeps `start` and `end` near the edges and only steps them aside while it
- * passes the camera or the status column. `y` is the row's place in the scrolled content and
- * `offset` how far that content has scrolled, so `y - offset` is its top on screen.
+ * A full-width row that keeps `start` and `end` near the edges and only dodges while it passes the
+ * camera or the status column. `y` is the row's place in the scrolled content and `offset` how far
+ * that content has scrolled, so `y - offset` is its top on screen.
  */
 export function DodgingRow({
   offset,
   y,
-  lead,
+  motion,
   start,
   end,
-  shaded = false,
 }: {
   offset: SharedValue<number>;
   y: number;
-  lead: number;
+  motion: Motion;
   start: ReactNode;
   end: ReactNode;
-  shaded?: boolean;
 }) {
   const top = useDerivedValue(() => y - offset.get());
-  const { startStyle, endStyle } = useSideShift(top, rowHeight, lead);
+  const { bandStyle, startStyle, endStyle } = useDodge(top, rowHeight, motion);
   return (
-    <View style={[styles.row, shaded && styles.shaded]}>
-      <Animated.View style={startStyle}>{start}</Animated.View>
+    <Animated.View style={[styles.row, bandStyle]}>
+      <Animated.View style={[styles.start, startStyle]}>{start}</Animated.View>
       <Animated.View style={endStyle}>{end}</Animated.View>
-    </View>
+    </Animated.View>
   );
 }
 
-/**
- * Styles that step a band's start and end aside while it is beside the camera or the status
- * column. The band already keeps a gutter from each edge, so it only moves for what's left over.
- */
-export function useSideShift(top: SharedValue<number>, height: number, lead: number) {
-  const { left, right } = useSideClearance(top, height, { lead });
-  const startStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: Math.max(left.get() - gutter, 0) }],
-  }));
-  const endStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: -Math.max(right.get() - gutter, 0) }],
-  }));
-  return { startStyle, endStyle };
-}
-
-export function Chip({ label }: { label: string }) {
+/** A badge with a title and a line below it, the start of most rows. */
+export function Label({
+  badge,
+  color,
+  title,
+  detail,
+}: {
+  badge: string;
+  color: string;
+  title: string;
+  detail: string;
+}) {
   return (
-    <View style={styles.chip}>
-      <Text style={styles.chipText}>{label}</Text>
-    </View>
-  );
-}
-
-export function Dots() {
-  return (
-    <View style={styles.dots}>
-      <View style={styles.dot} />
-      <View style={styles.dot} />
+    <View style={styles.label}>
+      <View style={[styles.badge, { backgroundColor: color }]}>
+        <Text style={styles.badgeText}>{badge}</Text>
+      </View>
+      <View style={styles.lines}>
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
+        <Text style={styles.detail} numberOfLines={1}>
+          {detail}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -78,29 +69,40 @@ const styles = StyleSheet.create({
     paddingHorizontal: gutter,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
   },
-  shaded: {
-    backgroundColor: 'rgba(0, 0, 0, 0.04)',
+  start: {
+    flex: 1,
+    // Room for either end to step into without running over the text.
+    marginRight: 80,
   },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 16,
-    backgroundColor: '#1c1c1e',
+  label: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
-  chipText: {
+  badge: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: {
     color: '#fff',
+    fontSize: 16,
     fontWeight: '600',
   },
-  dots: {
-    flexDirection: 'row',
-    gap: 8,
+  lines: {
+    flex: 1,
+    gap: 2,
   },
-  dot: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#1c1c1e',
+  title: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1c1c1e',
+  },
+  detail: {
+    fontSize: 14,
+    color: '#6c6c70',
   },
 });

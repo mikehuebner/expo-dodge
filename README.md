@@ -208,7 +208,9 @@ pnpm install
 pnpm ios
 ```
 
-The example draws the occlusions in red, the divisions in blue and the safe area as a dashed green outline, with two bars that dodge them. **Scrolling demo** switches to a list whose rows step aside only while they scroll past the camera or the status column.
+Six screens dodge what the system reserves: an inbox, a contact form with a keyboard toolbar, a map sheet, an address bar, a floating video and a player that parts around the fold.
+
+The panel at the bottom changes how they dodge: in step with your finger, eased, on a spring, by shrinking or by fading away. The screens that dodge sideways all start from the same `useSideClearance` value, in `example/demos/motion.ts`. The button on the right draws the occlusions in red, the divisions in blue and the safe area as a dashed green outline.
 
 ## Releasing
 
