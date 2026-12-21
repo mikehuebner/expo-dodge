@@ -1,5 +1,5 @@
-# Typechecks the module and the example on every push to main and every pull request, so a break
-# shows up before a release instead of in the release workflow.
+# Lints, format-checks and typechecks the module and the example on every push to main and every
+# pull request, so a break shows up before a release instead of in the release workflow.
 name: CI
 
 on:
@@ -27,6 +27,8 @@ jobs:
             example/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm format:check
       # The example uses the API the way the README does, so typechecking it catches a breaking change.
       - run: pnpm install --frozen-lockfile
         working-directory: example

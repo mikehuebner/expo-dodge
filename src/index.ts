@@ -52,6 +52,7 @@ export function useRegions(): Regions {
     // The regions can change between the first render and the subscription. Only re-render when
     // they did, since the native call returns a new object every time.
     const latest = getRegions();
+    // oxlint-disable-next-line react/set-state-in-effect -- the native module is an external system
     setRegions((shown) => (sameRegions(shown, latest) ? shown : latest));
     const subscription = addRegionsListener(setRegions);
     return () => subscription.remove();

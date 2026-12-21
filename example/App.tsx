@@ -46,8 +46,7 @@ export default function App() {
       ) : null}
       <Pressable
         style={styles.switch}
-        onPress={() => setDemo((shown) => (shown === 'bars' ? 'scroll' : 'bars'))}
-      >
+        onPress={() => setDemo((shown) => (shown === 'bars' ? 'scroll' : 'bars'))}>
         <Text style={styles.switchText}>{demo === 'bars' ? 'Scrolling demo' : 'Bars demo'}</Text>
       </Pressable>
     </View>
@@ -108,7 +107,15 @@ function RegionBox({
  * regions that overlap its own height, so it runs full width once it is below the status column.
  * It animates `transform` only, so dodging never costs a layout pass, and moves with UIKit's timing.
  */
-function DodgingBar({ regions, y, label }: { regions: SharedValue<Regions>; y: number; label: string }) {
+function DodgingBar({
+  regions,
+  y,
+  label,
+}: {
+  regions: SharedValue<Regions>;
+  y: number;
+  label: string;
+}) {
   const { width } = useWindowDimensions();
   const barWidth = width - gutter * 2;
 
@@ -171,8 +178,7 @@ function ScrollDemo() {
       ref={scrollRef}
       // Rows start at the very top so they scroll right through the regions.
       contentInsetAdjustmentBehavior="never"
-      contentContainerStyle={styles.list}
-    >
+      contentContainerStyle={styles.list}>
       {rows.map((index) => (
         <DodgingRow key={index} offset={offset} index={index} />
       ))}
@@ -211,16 +217,20 @@ function Details() {
   return (
     <ScrollView style={styles.detailsScroll}>
       <Text style={styles.label}>
-        {isAvailable() ? 'Reserved regions available' : 'Reserved regions unavailable (needs iOS 27.1)'}
+        {isAvailable()
+          ? 'Reserved regions available'
+          : 'Reserved regions unavailable (needs iOS 27.1)'}
       </Text>
       <Text style={styles.mono}>{format(regions)}</Text>
     </ScrollView>
   );
 }
 
+function rect({ frame }: Region): string {
+  return `${Math.round(frame.x)},${Math.round(frame.y)} ${Math.round(frame.width)}×${Math.round(frame.height)}`;
+}
+
 function format(regions: Regions): string {
-  const rect = ({ frame }: Region) =>
-    `${Math.round(frame.x)},${Math.round(frame.y)} ${Math.round(frame.width)}×${Math.round(frame.height)}`;
   const { top, left, bottom, right } = regions.safeArea;
   return [
     `vertical bar: ${regions.verticalBar ?? 'none'}`,

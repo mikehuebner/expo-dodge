@@ -105,17 +105,17 @@ Fine for choosing a layout. For anything that moves, use the Reanimated API.
 
 ## API
 
-| Export | From | What it does |
-| --- | --- | --- |
-| `useAnimatedRegions()` | `expo-dodge/reanimated` | Shared value with the live regions, updated on the UI thread. |
-| `useSideClearance(top, height, options?)` | `expo-dodge/reanimated` | Animated room to keep on each side of a band of the screen. |
-| `sideClearance(regions, top, height, screenWidth)` | `expo-dodge/reanimated` | The same, as a worklet returning plain numbers. |
-| `addRegionsWorkletListener(worklet)` | `expo-dodge/reanimated` | Runs a worklet on the UI thread on every change. |
-| `useRegions()` | `expo-dodge` | The regions as React state. |
-| `addRegionsListener(listener)` | `expo-dodge` | JS-thread change listener. |
-| `getRegions()` | `expo-dodge` | The current regions, synchronously. |
-| `isAvailable()` | `expo-dodge` | Whether this build and OS can report reserved regions. |
-| `emptyRegions` | `expo-dodge` | What platforms without regions report. |
+| Export                                             | From                    | What it does                                                  |
+| -------------------------------------------------- | ----------------------- | ------------------------------------------------------------- |
+| `useAnimatedRegions()`                             | `expo-dodge/reanimated` | Shared value with the live regions, updated on the UI thread. |
+| `useSideClearance(top, height, options?)`          | `expo-dodge/reanimated` | Animated room to keep on each side of a band of the screen.   |
+| `sideClearance(regions, top, height, screenWidth)` | `expo-dodge/reanimated` | The same, as a worklet returning plain numbers.               |
+| `addRegionsWorkletListener(worklet)`               | `expo-dodge/reanimated` | Runs a worklet on the UI thread on every change.              |
+| `useRegions()`                                     | `expo-dodge`            | The regions as React state.                                   |
+| `addRegionsListener(listener)`                     | `expo-dodge`            | JS-thread change listener.                                    |
+| `getRegions()`                                     | `expo-dodge`            | The current regions, synchronously.                           |
+| `isAvailable()`                                    | `expo-dodge`            | Whether this build and OS can report reserved regions.        |
+| `emptyRegions`                                     | `expo-dodge`            | What platforms without regions report.                        |
 
 All frames are in points, in the root view's (key window's) coordinates, left to right. `verticalBar` is resolved to `'left'` or `'right'` for right-to-left layouts too.
 
