@@ -15,6 +15,7 @@
     },
     "experiments": {
       "autolinkingModuleResolution": true
-    }
+    },
+    "plugins": ["expo-status-bar"]
   }
 }

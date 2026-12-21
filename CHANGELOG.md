@@ -2,6 +2,7 @@
 
 ## Unpublished
 
+- Expo SDK 59: develops and tests against SDK 59 and React Native 0.89. SDK 58 stays supported.
 - Android: occlusions from display cutouts, divisions from separating folds, and the safe area, with the duration of system bar animations. Worklet listeners run on the UI thread as on iOS.
 - Web: the safe area from `env(safe-area-inset-*)` and divisions from the Viewport Segments API.
 - iOS: one report per run loop turn. Rotating used to send up to three, two of them half-updated, such as the safe area on the new side while `verticalBar` still named the old one.
