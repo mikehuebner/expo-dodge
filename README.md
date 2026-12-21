@@ -143,6 +143,10 @@ pnpm ios
 
 The example draws the occlusions in red, the divisions in blue and the safe area as a dashed green outline, with two bars that dodge them. **Scrolling demo** switches to a list whose rows step aside only while they scroll past the camera or the status column.
 
+## Releasing
+
+Bump `version` in `package.json`, move the changelog's notes under that version, push, then publish a GitHub release tagged `v<version>`. The release workflow checks the tag matches and publishes to npm with provenance; a pre-release goes out under the `next` tag.
+
 ## License
 
 MIT

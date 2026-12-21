@@ -1,0 +1,43 @@
+# Publishing a GitHub release publishes that version to npm. npm trusts this workflow through OIDC
+# (set up once with `npm trust github`), so there's no token to keep, and each version carries
+# provenance pointing back to the commit it was built from.
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # A release tagged v0.2.0 must ship package.json's 0.2.0, or npm would get a different version
+      # than the release says.
+      - name: Check the tag matches the version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="v$(node -p 'require("./package.json").version')"
+          if [ "$TAG" != "$version" ]; then
+            echo "::error::The release is tagged $TAG but package.json says $version."
+            exit 1
+          fi
+      - run: pnpm typecheck
+      # Pre-releases go out under `next`, so `npm install expo-dodge` keeps getting the latest stable.
+      - run: npm publish --access public ${{ github.event.release.prerelease && '--tag next' || '' }}
