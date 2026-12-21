@@ -49,6 +49,34 @@ function Controls() {
 
 Animate `transform` and `opacity` from the regions, so dodging never triggers a layout pass.
 
+### A row, a footer or a toolbar that clears what overlaps it
+
+Most UI only needs to dodge what sits beside it. `useSideClearance` takes a band of the screen and
+returns how far to keep in from each side, as shared values that ease to each new clearance. A row
+below the iPhone Duo's status column keeps the full width, and one scrolling up beside it makes room
+as it gets there.
+
+```tsx
+import { useSideClearance } from 'expo-dodge/reanimated';
+import Animated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanimated';
+
+function Row({ index, scrollOffset }: { index: number; scrollOffset: SharedValue<number> }) {
+  // The band's top edge on screen, in points.
+  const top = useDerivedValue(() => index * 56 - scrollOffset.get());
+  const { left, right } = useSideClearance(top, 56);
+  const labelStyle = useAnimatedStyle(() => ({ transform: [{ translateX: left.get() }] }));
+  const buttonsStyle = useAnimatedStyle(() => ({ transform: [{ translateX: -right.get() }] }));
+  // …
+}
+```
+
+For a bar on the keyboard, derive `top` from the keyboard's height instead. Changes the system makes,
+such as the rail moving on rotation, follow UIKit's timing; changes from the band moving take 220 ms
+(`{ duration }` sets it). The first value and every change under Reduce Motion land at once. For the
+raw numbers in your own worklet, call `sideClearance(regions, top, height, screenWidth)`.
+
+### Your own worklet
+
 For your own worklet instead of a shared value:
 
 ```ts
@@ -80,6 +108,8 @@ Fine for choosing a layout. For anything that moves, use the Reanimated API.
 | Export | From | What it does |
 | --- | --- | --- |
 | `useAnimatedRegions()` | `expo-dodge/reanimated` | Shared value with the live regions, updated on the UI thread. |
+| `useSideClearance(top, height, options?)` | `expo-dodge/reanimated` | Animated room to keep on each side of a band of the screen. |
+| `sideClearance(regions, top, height, screenWidth)` | `expo-dodge/reanimated` | The same, as a worklet returning plain numbers. |
 | `addRegionsWorkletListener(worklet)` | `expo-dodge/reanimated` | Runs a worklet on the UI thread on every change. |
 | `useRegions()` | `expo-dodge` | The regions as React state. |
 | `addRegionsListener(listener)` | `expo-dodge` | JS-thread change listener. |
@@ -111,7 +141,7 @@ pnpm install
 pnpm ios
 ```
 
-The example draws the occlusions in red, the divisions in blue and the safe area as a dashed green outline, with a bar that dodges them.
+The example draws the occlusions in red, the divisions in blue and the safe area as a dashed green outline, with two bars that dodge them. **Scrolling demo** switches to a list whose rows step aside only while they scroll past the camera or the status column.
 
 ## License
 

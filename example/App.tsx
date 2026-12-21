@@ -1,12 +1,14 @@
 import { isAvailable, useRegions, type Region, type Regions } from 'expo-dodge';
-import { useAnimatedRegions } from 'expo-dodge/reanimated';
+import { useAnimatedRegions, useSideClearance } from 'expo-dodge/reanimated';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   type SharedValue,
+  useAnimatedRef,
   useAnimatedStyle,
   useDerivedValue,
+  useScrollOffset,
   withTiming,
 } from 'react-native-reanimated';
 
@@ -14,14 +16,18 @@ import Animated, {
 const slots = [0, 1, 2, 3];
 const gutter = 16;
 const barHeight = 44;
+const rowHeight = 56;
+const rows = Array.from({ length: 40 }, (_, index) => index);
 
 export default function App() {
   const regions = useAnimatedRegions();
   const [showDetails, setShowDetails] = useState(true);
+  const [demo, setDemo] = useState<'bars' | 'scroll'>('bars');
 
   return (
     <View style={styles.screen}>
       <StatusBar style="auto" />
+      {demo === 'scroll' ? <ScrollDemo /> : null}
       <SafeAreaOutline regions={regions} />
       {slots.map((index) => (
         <RegionBox key={`o${index}`} regions={regions} kind="occlusions" index={index} />
@@ -29,10 +35,20 @@ export default function App() {
       {slots.map((index) => (
         <RegionBox key={`d${index}`} regions={regions} kind="divisions" index={index} />
       ))}
-      <DodgingBar regions={regions} y={36} label="Beside the status bar" />
-      <DodgingBar regions={regions} y={200} label="Below it" />
-      <Pressable style={styles.details} onPress={() => setShowDetails((shown) => !shown)}>
-        {showDetails ? <Details /> : <Text style={styles.label}>Show values</Text>}
+      {demo === 'bars' ? (
+        <>
+          <DodgingBar regions={regions} y={36} label="Beside the status bar" />
+          <DodgingBar regions={regions} y={200} label="Below it" />
+          <Pressable style={styles.details} onPress={() => setShowDetails((shown) => !shown)}>
+            {showDetails ? <Details /> : <Text style={styles.label}>Show values</Text>}
+          </Pressable>
+        </>
+      ) : null}
+      <Pressable
+        style={styles.switch}
+        onPress={() => setDemo((shown) => (shown === 'bars' ? 'scroll' : 'bars'))}
+      >
+        <Text style={styles.switchText}>{demo === 'bars' ? 'Scrolling demo' : 'Bars demo'}</Text>
       </Pressable>
     </View>
   );
@@ -143,6 +159,52 @@ function DodgingBar({ regions, y, label }: { regions: SharedValue<Regions>; y: n
   );
 }
 
+/**
+ * A list running under the status bar. Each row keeps its label and buttons near the edges and only
+ * steps them aside while it scrolls past the camera or the status column, using `useSideClearance`.
+ */
+function ScrollDemo() {
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  const offset = useScrollOffset(scrollRef);
+  return (
+    <Animated.ScrollView
+      ref={scrollRef}
+      // Rows start at the very top so they scroll right through the regions.
+      contentInsetAdjustmentBehavior="never"
+      contentContainerStyle={styles.list}
+    >
+      {rows.map((index) => (
+        <DodgingRow key={index} offset={offset} index={index} />
+      ))}
+    </Animated.ScrollView>
+  );
+}
+
+function DodgingRow({ offset, index }: { offset: SharedValue<number>; index: number }) {
+  // The list starts at the screen's top, so a row's place on screen is its place in the list less
+  // how far the list has scrolled.
+  const top = useDerivedValue(() => index * rowHeight - offset.get());
+  const { left, right } = useSideClearance(top, rowHeight);
+  // The row already keeps a gutter from each edge, so it only moves for what's left over.
+  const labelStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: Math.max(left.get() - gutter, 0) }],
+  }));
+  const buttonsStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: -Math.max(right.get() - gutter, 0) }],
+  }));
+  return (
+    <View style={[styles.row, index % 2 === 1 && styles.rowAlt]}>
+      <Animated.View style={[styles.chip, labelStyle]}>
+        <Text style={styles.chipText}>Row {index + 1}</Text>
+      </Animated.View>
+      <Animated.View style={[styles.buttons, buttonsStyle]}>
+        <View style={styles.dot} />
+        <View style={styles.dot} />
+      </Animated.View>
+    </View>
+  );
+}
+
 /** The raw values on the JS thread, re-rendered on every change. */
 function Details() {
   const regions = useRegions();
@@ -212,11 +274,57 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: gutter,
     right: gutter,
-    bottom: 48,
+    bottom: 104,
     maxHeight: 220,
     padding: 12,
     borderRadius: 16,
     backgroundColor: 'rgba(255, 255, 255, 0.9)',
+  },
+  switch: {
+    position: 'absolute',
+    right: gutter,
+    bottom: 48,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 22,
+    backgroundColor: '#007aff',
+  },
+  switchText: {
+    color: '#fff',
+    fontWeight: '600',
+  },
+  list: {
+    paddingBottom: 160,
+  },
+  row: {
+    height: rowHeight,
+    paddingHorizontal: gutter,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  rowAlt: {
+    backgroundColor: 'rgba(0, 0, 0, 0.04)',
+  },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 16,
+    backgroundColor: '#1c1c1e',
+  },
+  chipText: {
+    color: '#fff',
+    fontWeight: '600',
+  },
+  buttons: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  dot: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#1c1c1e',
   },
   detailsScroll: {
     flexGrow: 0,
