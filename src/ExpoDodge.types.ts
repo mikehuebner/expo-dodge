@@ -76,4 +76,5 @@ export type RegionsAnimation = {
   curve: [number, number, number, number];
 };
 
+/** @deprecated The same as `Regions`, use that instead. */
 export type RegionsChangeEvent = Regions;

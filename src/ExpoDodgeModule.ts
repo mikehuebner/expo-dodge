@@ -1,9 +1,9 @@
 import { type NativeModule, requireOptionalNativeModule } from 'expo';
 
-import type { Regions, RegionsChangeEvent } from './ExpoDodge.types';
+import type { Regions } from './ExpoDodge.types';
 
 type Events = {
-  change(event: RegionsChangeEvent): void;
+  change(regions: Regions): void;
 };
 
 declare class ExpoDodgeModule extends NativeModule<Events> {

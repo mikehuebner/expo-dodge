@@ -23,7 +23,8 @@ import kotlinx.coroutines.launch
 /**
  * Watches the activity's window and reports whenever the safe area, a display cutout, a side
  * navigation bar or a fold moves. The safe area, the cutouts and the bars come from the window
- * insets, which a probe view in the decor view receives; folds come from Jetpack WindowManager. All work happens on the main thread.
+ * insets, which a probe view in the decor view receives; folds come from Jetpack WindowManager. All
+ * work happens on the main thread.
  */
 internal class RegionsObserver {
   // Set from the module thread, called on the main thread.

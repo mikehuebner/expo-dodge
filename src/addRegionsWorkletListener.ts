@@ -2,7 +2,7 @@ import { type EventSubscription, installOnUIRuntime } from 'expo';
 import { Platform } from 'react-native';
 import { createSerializable, getUIRuntimeHolder, isWorkletFunction } from 'react-native-worklets';
 
-import type { RegionsChangeEvent } from './ExpoDodge.types';
+import type { Regions } from './ExpoDodge.types';
 import ExpoDodge from './ExpoDodgeModule';
 
 let isInstalledOnUIRuntime = false;
@@ -12,9 +12,7 @@ let isInstalledOnUIRuntime = false;
  * once with the current regions right after subscribing. The JS thread is never involved, so it
  * keeps up while JS is busy. Throws when `worklet` is not a worklet.
  */
-export function addRegionsWorkletListener(
-  worklet: (event: RegionsChangeEvent) => void
-): EventSubscription {
+export function addRegionsWorkletListener(worklet: (regions: Regions) => void): EventSubscription {
   // Checked before the platform, so a missing directive fails everywhere, not only on iOS.
   if (!isWorkletFunction(worklet)) {
     throw new Error(

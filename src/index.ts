@@ -2,7 +2,7 @@ import type { EventSubscription } from 'expo';
 import { useEffect, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
-import type { Fold, Regions, RegionsChangeEvent } from './ExpoDodge.types';
+import type { Fold, Regions } from './ExpoDodge.types';
 import ExpoDodge from './ExpoDodgeModule';
 import { emptyRegions, foldIn, sameRegions } from './regions';
 
@@ -36,9 +36,7 @@ export function getRegions(): Regions {
  * `addRegionsWorkletListener` or `useAnimatedRegions` from `expo-dodge/reanimated`, which skip
  * the JS thread.
  */
-export function addRegionsListener(
-  listener: (event: RegionsChangeEvent) => void
-): EventSubscription {
+export function addRegionsListener(listener: (regions: Regions) => void): EventSubscription {
   if (!ExpoDodge) {
     return { remove() {} };
   }

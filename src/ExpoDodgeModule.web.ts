@@ -1,15 +1,13 @@
 import { NativeModule, registerWebModule } from 'expo';
 
-import type { Insets, Region, Regions, RegionsChangeEvent } from './ExpoDodge.types';
+import type { Insets, Region, Regions } from './ExpoDodge.types';
 import { emptyRegions, sameRegions } from './regions';
 
 type Events = {
-  change(event: RegionsChangeEvent): void;
+  change(regions: Regions): void;
 };
 
-type Listener = (event: RegionsChangeEvent) => void;
-
-const noInsets: Insets = { top: 0, left: 0, bottom: 0, right: 0 };
+type Listener = (regions: Regions) => void;
 
 /**
  * The browser's share of the regions: the safe area from `env(safe-area-inset-*)`, and the fold
@@ -45,8 +43,8 @@ class ExpoDodgeModule extends NativeModule<Events> {
     if (typeof worklet !== 'function') {
       throw new Error('ExpoDodge: addWorkletListener takes a function.');
     }
-    const listener: Listener = (event) => {
-      worklet(event);
+    const listener: Listener = (regions) => {
+      worklet(regions);
     };
     this.nextId += 1;
     this.worklets.set(this.nextId, listener);
@@ -142,7 +140,7 @@ function readDivisions(): Region[] {
       after.left >= before.right
         ? { x: before.right, y: 0, width: after.left - before.right, height: window.innerHeight }
         : { x: 0, y: before.bottom, width: window.innerWidth, height: after.top - before.bottom };
-    divisions.push({ frame, margins: noInsets });
+    divisions.push({ frame, margins: emptyRegions.safeArea });
   }
   return divisions;
 }
