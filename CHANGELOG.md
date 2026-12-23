@@ -8,6 +8,7 @@
 - `useTopClearance` and `topClearance`: how far down a full-width bar must start to clear an island in the middle of the top edge.
 - `useFold`: the fold's direction, gap and the size of each half, ready for a two-pane layout.
 - Fixed `sideClearance` and `useSideClearance` treating an island in the middle of the screen as if it were on the right, which pushed a bar more than half the screen aside on an upright iPhone.
+- Fixed `useSideClearance` jumping instead of following the system's timing when a rotation changes the window's width.
 - Fixed `sideClearance` adding a region's `margins` a second time. The system's `frame` already includes them.
 - Each `expo-dodge/reanimated` export has its own file, so a tree-shaking bundler keeps only what you import. They used to ship together, because the worklets Babel plugin's output can't be dropped from a file that is in use.
 

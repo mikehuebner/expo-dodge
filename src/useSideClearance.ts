@@ -77,14 +77,18 @@ export function useSideClearance(
         left: Math.max(room.left - inset, 0),
         right: Math.max(room.right - inset, 0),
         regions: current,
+        width,
       };
     },
     // Compared field by field: the band can move every frame without the clearance changing, and
     // restarting the timing each frame would stall it.
     (next, previous) => {
       // A new regions value means the system moved something, so the change keeps UIKit's timing.
+      // The new width comes from JS a little after the regions, so it still belongs to that change.
       // Otherwise the band moved, and the regions' duration belongs to an older change.
-      const system = next.regions !== previous?.regions && next.regions.duration > 0;
+      const system =
+        next.regions.duration > 0 &&
+        (next.regions !== previous?.regions || next.width !== previous.width);
       const move = (to: number) => {
         // A fallback value is the caller's own, animated or not as they choose.
         if (previous === null || (!available && fallback !== 'safeArea')) {
