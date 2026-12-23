@@ -50,12 +50,13 @@ export function addRegionsListener(listener: (regions: Regions) => void): EventS
 export function useRegions(): Regions {
   const [regions, setRegions] = useState(getRegions);
   useEffect(() => {
-    // The regions can change between the first render and the subscription. Only re-render when
-    // they did, since the native call returns a new object every time.
+    const subscription = addRegionsListener(setRegions);
+    // The regions can change between the first render and the subscription, so read them once more
+    // after subscribing. Only re-render when they did, since the native call returns a new object
+    // every time.
     const latest = getRegions();
     // oxlint-disable-next-line react/set-state-in-effect -- the native module is an external system
     setRegions((shown) => (sameRegions(shown, latest) ? shown : latest));
-    const subscription = addRegionsListener(setRegions);
     return () => subscription.remove();
   }, []);
   return regions;
