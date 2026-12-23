@@ -51,4 +51,4 @@ Commits with the scope `example` never cause a release.
 2. For highlights at the top of the notes, write them under `## Unreleased` in `CHANGELOG.md`. Don't edit the draft until you are about to publish, since the next push replaces it.
 3. Publish the draft. The release workflow publishes to npm, then commits the version and the notes to `main`.
 
-A pre-release goes to npm under the `next` tag and changes nothing on `main`.
+A pre-release goes to npm under the `next` tag. One tagged like `v1.0.0-beta.1` updates only the version on `main`: its notes stay under `## Unreleased` for the final release.

@@ -28,8 +28,7 @@ jobs:
           registry-url: https://registry.npmjs.org
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The tag decides the version. package.json on main catches up in the next job,
-      # except for pre-releases.
+      # The tag decides the version. package.json on main catches up in the next job.
       - name: Set the version from the tag
         env:
           TAG: ${{ github.event.release.tag_name }}
@@ -42,7 +41,6 @@ jobs:
   # Commits the version and the release notes, with any edits made before publishing, to main.
   record:
     needs: publish
-    if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -62,6 +60,8 @@ jobs:
           NOTES: ${{ github.event.release.body }}
         run: |
           npm version "$TAG" --no-git-tag-version --allow-same-version
+          # The notes stay under `## Unreleased` for a tag like v1.0.0-beta.1, so that v1.0.0 lists them.
+          case "$TAG" in *-*) exit 0 ;; esac
           # The new section takes the place of `## Unreleased`, except for notes added after the tag.
           unreleased() { awk '/^## /{ on = $0 == "## Unreleased"; next } on'; }
           git show "$TAG:CHANGELOG.md" | unreleased > "$RUNNER_TEMP/shipped.md"
