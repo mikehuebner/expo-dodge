@@ -1,116 +1,130 @@
 # expo-dodge
 
-Live positions of the camera island, the iPhone Duo's status bar rail, the fold and the safe area, delivered to Reanimated on the UI thread. Use it to move UI out of their way in the same frame the system moves them.
+Move your UI out of the way of the camera, the status bar column and the fold, in step with the system.
 
-- **Occlusions**: where the system hides content, such as the Dynamic Island, wherever it sits on the current device and orientation.
-- **Divisions**: seams that split the display, such as the fold of an unfolded iPhone Duo.
-- **Vertical bar**: which side holds the status bar column on devices like the iPhone Duo, or `null` while it runs along the top.
-- **Safe area**: the window's insets, which include the vertical bar while it shows.
-- **Duration**: how long the system animates the change, so you can move in step.
-
-## Why
-
-`react-native-safe-area-context` and `expo-status-bar` report these values on the JS thread, after a render. When the rail slides from one side to the other, or the fold opens, anything that reads them lags the system by a frame or more. `expo-dodge` runs your worklet on the UI thread in the frame UIKit makes the change, with no JS hop, and keeps reading every frame while the system animates, then stops so an idle app pays nothing.
-
-## Requirements
-
-- Expo SDK 58 or later, with the New Architecture.
-- Reserved regions and the vertical bar need the iOS 27.1 SDK (Xcode 27.1) and an iOS 27.1 device or simulator. Older iOS still reports the safe area.
-- Android reports display cutouts, and a navigation bar on the left or right side (three-button
-  navigation in landscape), as occlusions, a separating fold or hinge (half-open, or a
-  physical hinge) as a division, and the system bars and cutouts as the safe area. Its
-  `verticalBar` is always `null`, and `margins` are zero. Frames are in window coordinates, so
-  they line up with your views when the app draws edge to edge, as Expo apps do by default.
-- Web reports the safe area from `env(safe-area-inset-*)` (it stays 0 without
-  `viewport-fit=cover` in the viewport meta tag) and the fold from the Viewport Segments API, where
-  the browser supports it. It has no occlusions, and `verticalBar` is `null`. Static rendering
-  reports `emptyRegions`, so the first client render can differ from the server's.
-- `expo-dodge/reanimated` needs `react-native-reanimated` 4 and `react-native-worklets`.
-
-This package has native code, so it needs a development build; it does not run in Expo Go.
+- **It dodges only what is in the way.** A list row steps aside while it passes the camera and uses the full width everywhere else. A safe area would indent every row, all the time.
+- **It moves with the system.** Values arrive on the UI thread, so your animation starts in the same frame as a rotation or a fold, even while JS is busy.
+- **It costs nothing at rest.** Nothing runs while nothing moves.
 
 ## Install
 
 ```sh
-npx expo install expo-dodge
+npx expo install expo-dodge react-native-reanimated react-native-worklets
 ```
 
-## Use
+Then rebuild your app. The package has native code, so it needs a [development build](https://docs.expo.dev/develop/development-builds/introduction/) and does nothing in Expo Go.
 
-### In an animation (UI thread)
+You need Expo SDK 58 or later, Reanimated 4.7 or later and Worklets 0.13 or later. Reanimated and Worklets are only needed for imports from `expo-dodge/reanimated`.
 
-```tsx
-import { useAnimatedRegions, withSystemTiming } from 'expo-dodge/reanimated';
-import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+## Quick start
 
-function Controls() {
-  const regions = useAnimatedRegions();
-  const style = useAnimatedStyle(() => {
-    const current = regions.get();
-    return {
-      transform: [{ translateX: withSystemTiming(current.safeArea.left, current) }],
-    };
-  });
-  return <Animated.View style={style}>{/* … */}</Animated.View>;
-}
-```
-
-Animate `transform` and `opacity` from the regions, so dodging never triggers a layout pass.
-
-`withSystemTiming` moves in step with the system: on iOS it replays the curve UIKit animates the
-change with, from the moment UIKit started it, which is often a frame or more before the change
-reaches you. Where there is no curve to follow (Android, web, changes UIKit doesn't animate), it falls
-back to `withTiming` over `duration`.
-
-### A row, a footer or a toolbar that clears what overlaps it
-
-Most UI only needs to dodge what sits beside it. `useSideClearance` takes a band of the screen and
-returns how far to keep in from each side, as shared values. A row below the iPhone Duo's status
-column keeps the full width, and one scrolling up toward it starts stepping aside 32 points early, in
-step with the scroll, so it is already clear when it gets there.
+A list that runs under the status bar, where each row steps aside as it passes the camera:
 
 ```tsx
 import { useSideClearance } from 'expo-dodge/reanimated';
-import Animated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanimated';
+import { StyleSheet, Text } from 'react-native';
+import Animated, {
+  type SharedValue,
+  useAnimatedRef,
+  useAnimatedStyle,
+  useDerivedValue,
+  useScrollOffset,
+} from 'react-native-reanimated';
 
-function Row({ index, scrollOffset }: { index: number; scrollOffset: SharedValue<number> }) {
-  // The band's top edge on screen, in points.
-  const top = useDerivedValue(() => index * 56 - scrollOffset.get());
-  const { left, right } = useSideClearance(top, 56);
-  const labelStyle = useAnimatedStyle(() => ({ transform: [{ translateX: left.get() }] }));
-  const buttonsStyle = useAnimatedStyle(() => ({ transform: [{ translateX: -right.get() }] }));
-  // …
+const rowHeight = 56;
+const padding = 16;
+const names = Array.from({ length: 40 }, (_, index) => `Row ${index + 1}`);
+
+export function List() {
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  const scrollOffset = useScrollOffset(scrollRef);
+  return (
+    <Animated.ScrollView ref={scrollRef} contentInsetAdjustmentBehavior="never">
+      {names.map((name, index) => (
+        <Row key={name} name={name} y={index * rowHeight} scrollOffset={scrollOffset} />
+      ))}
+    </Animated.ScrollView>
+  );
 }
+
+function Row({
+  name,
+  y,
+  scrollOffset,
+}: {
+  name: string;
+  y: number;
+  scrollOffset: SharedValue<number>;
+}) {
+  // 1. Where the row is on screen right now.
+  const top = useDerivedValue(() => y - scrollOffset.get());
+  // 2. How much room it needs on each side.
+  const { left, right } = useSideClearance(top, rowHeight, {
+    inset: padding,
+    fallback: 'safeArea',
+  });
+  // 3. Move each end in by that much.
+  const startStyle = useAnimatedStyle(() => ({ transform: [{ translateX: left.get() }] }));
+  const endStyle = useAnimatedStyle(() => ({ transform: [{ translateX: -right.get() }] }));
+
+  return (
+    <Animated.View style={styles.row}>
+      <Animated.View style={startStyle}>
+        <Text>{name}</Text>
+      </Animated.View>
+      <Animated.View style={endStyle}>
+        <Text>9:41</Text>
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    height: rowHeight,
+    paddingHorizontal: padding,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+});
 ```
 
-For a bar on the keyboard, derive `top` from the keyboard's height instead. Changes the system makes,
-such as the rail moving on rotation, follow UIKit's timing. `{ lead }` sets how early the band starts
-stepping aside; with `lead: 0` it steps aside only once it overlaps, over 220 ms (`{ duration }` sets
-it). The first value and every change under Reduce Motion land at once. For the raw numbers in your
-own worklet, call `sideClearance(regions, top, height, screenWidth, lead?)`.
+Those three steps work for anything on screen: say where it is, get the room it needs, move it.
 
-- `{ inset: 16 }` takes off the 16 points of padding your row already has, so it only moves the rest
-  of the way.
-- `{ fallback: 'safeArea' }` keeps clear of the side safe areas where occlusions aren't reported (iOS
-  before 27.1, a build without the iOS 27.1 SDK, web). Both sides stay 0 there without it. For other
-  room, pass a derived value of `{ left, right }`.
+## Which one do I need?
 
-### A bar that goes all the way up
+| I want to…                                               | Use                                                                |
+| -------------------------------------------------------- | ------------------------------------------------------------------ |
+| Keep a row, toolbar or footer clear of what is beside it | [`useSideClearance`](#usesideclearancetop-height-options)          |
+| Keep a bar at the top below the island                   | [`useTopClearance`](#usetopclearanceoptions)                       |
+| Lay out two panes around the fold                        | [`useFold`](#usefold)                                              |
+| Animate something else from the raw positions            | [`useAnimatedRegions` and `withSystemTiming`](#useanimatedregions) |
+| Choose a layout from the positions, without animating    | [`useRegions`](#useregions)                                        |
 
-On an upright iPhone the island sits in the middle, beside neither end of a full-width bar, so moving
-the ends in doesn't help. `useTopClearance` returns how far down to start instead, and 0 when nothing
-sits there, as in landscape or on the iPhone Duo.
+## Recipes
+
+### A toolbar on the keyboard
+
+The same three steps, with `top` taken from the keyboard's height:
 
 ```tsx
-import { useSideClearance, useTopClearance } from 'expo-dodge/reanimated';
-
-const highest = useTopClearance({ fallback: 'safeArea' });
-const top = useDerivedValue(() => Math.max(y.get(), highest.get()));
-const { left, right } = useSideClearance(top, 52);
+const { height } = useWindowDimensions();
+const top = useDerivedValue(() => height - keyboardHeight.get() - toolbarHeight);
+const { left, right } = useSideClearance(top, toolbarHeight, { fallback: 'safeArea' });
 ```
 
-As with the sides, `{ fallback: 'safeArea' }` stays below the top safe area where occlusions aren't
-reported. Without it the result is 0 there, even under an island.
+[`example/demos/keyboard.tsx`](example/demos/keyboard.tsx) has a complete one, using `react-native-keyboard-controller`.
+
+### A bar that can go all the way up
+
+On an upright iPhone the island is in the middle, so moving a bar's ends in doesn't help. It has to stop below the island instead:
+
+```tsx
+const highest = useTopClearance({ fallback: 'safeArea' });
+const top = useDerivedValue(() => Math.max(y.get(), highest.get()));
+const { left, right } = useSideClearance(top, barHeight, { fallback: 'safeArea' });
+```
 
 ### Two panes around the fold
 
@@ -118,105 +132,158 @@ reported. Without it the result is 0 there, even under an island.
 import { useFold } from 'expo-dodge';
 
 const fold = useFold();
-if (fold) {
-  return (
-    <View style={{ flex: 1, flexDirection: fold.direction, gap: fold.gap }}>
-      <View style={{ flexBasis: fold.first }}>{/* … */}</View>
-      <View style={{ flexBasis: fold.second }}>{/* … */}</View>
-    </View>
-  );
-}
+return (
+  <View style={{ flex: 1, flexDirection: fold?.direction, gap: fold?.gap }}>
+    <View style={fold ? { flexBasis: fold.first } : { flex: 1 }}>{/* … */}</View>
+    {fold ? <View style={{ flexBasis: fold.second }}>{/* … */}</View> : null}
+  </View>
+);
 ```
 
-It is `null` while nothing splits the screen, as when an iPhone Duo lies flat. The sizes are for a
-view that fills the window.
+### Your own animation
 
-### Your own worklet
+```tsx
+import { useAnimatedRegions, withSystemTiming } from 'expo-dodge/reanimated';
 
-For your own worklet instead of a shared value:
+const regions = useAnimatedRegions();
+const style = useAnimatedStyle(() => {
+  const current = regions.get();
+  return { transform: [{ translateX: withSystemTiming(current.safeArea.left, current) }] };
+});
+```
+
+To use a spring instead, wrap a clearance: `useDerivedValue(() => withSpring(left.get()))`.
+
+## API
+
+### From `expo-dodge/reanimated`
+
+These run on the UI thread. Use them for anything that moves.
+
+#### `useSideClearance(top, height, options?)`
+
+Returns `{ left, right }`, two shared values with the room a band of the screen needs on each side. `top` is a shared value with the band's top edge, measured from the top of the window.
+
+| Option     | Default | What it does                                                                                                                                                                      |
+| ---------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fallback` | none    | The room to keep where the camera isn't reported (see [Platforms](#platforms)): `'safeArea'`, or your own derived value of `{ left, right }`. Without it both sides stay 0 there. |
+| `inset`    | `0`     | Padding your content already has, taken off the result.                                                                                                                           |
+| `lead`     | `32`    | How many points before contact the band starts to step aside, so it is clear when it arrives. With `0` it waits for contact, then moves over `duration`.                          |
+| `duration` | `220`   | Milliseconds a move takes with `lead: 0`. Moves the system makes, such as a rotation, always follow the system's timing.                                                          |
+
+#### `useTopClearance(options?)`
+
+Returns a derived value with how far down a full-width bar must start to clear an island in the middle, or 0 without one. `{ fallback: 'safeArea' }` uses the top safe area where the camera isn't reported.
+
+#### `useAnimatedRegions()`
+
+Returns a shared value with the live [`Regions`](#regions).
+
+#### `withSystemTiming(toValue, regions)`
+
+Animates to `toValue` along the system's own curve, from the moment the system started. Where there is no curve to follow it uses `withTiming` over `regions.duration`.
+
+#### `addRegionsWorkletListener(worklet)`
+
+Runs a worklet with the regions, once right away and again on every change. Call `remove()` on what it returns to stop.
 
 ```ts
-import { addRegionsWorkletListener } from 'expo-dodge/reanimated';
-
 const subscription = addRegionsWorkletListener((regions) => {
   'worklet';
   offset.set(regions.verticalBar === 'left' ? regions.safeArea.left : 0);
 });
-// later
-subscription.remove();
 ```
 
-The worklet also runs once with the current regions right after you subscribe.
+#### `sideClearance(regions, top, height, screenWidth, lead?)` and `topClearance(regions, screenWidth)`
 
-### In React state (JS thread)
+The plain math behind the two hooks, as worklets that return numbers. `lead` is 0 here unless you pass it. They have no `fallback` or `inset`.
 
-```tsx
-import { useRegions } from 'expo-dodge';
+### From `expo-dodge`
 
-const { verticalBar, safeArea } = useRegions();
+These run on the JS thread. They are fine for choosing a layout, but too late for animation.
+
+#### `useRegions()`
+
+Returns the current [`Regions`](#regions) and re-renders when they change.
+
+#### `useFold()`
+
+Returns the fold as two panes, or `null` while nothing splits the screen, as when an iPhone Duo lies flat. Sizes are for a view that fills the window.
+
+```ts
+type Fold = {
+  direction: 'row' | 'column'; // fits flexDirection
+  gap: number; // room between the panes
+  first: number; // width of the left pane, or height of the top one
+  second: number; // width of the right pane, or height of the bottom one
+};
 ```
 
-Fine for choosing a layout. For anything that moves, use the Reanimated API.
+#### `getRegions()`, `addRegionsListener(listener)`, `isAvailable()`, `emptyRegions`
 
-## API
+The regions right now, a listener for changes, whether this build and OS can report the camera, and the value reported when there is no native module.
 
-| Export                                                    | From                    | What it does                                                    |
-| --------------------------------------------------------- | ----------------------- | --------------------------------------------------------------- |
-| `useAnimatedRegions()`                                    | `expo-dodge/reanimated` | Shared value with the live regions, updated on the UI thread.   |
-| `withSystemTiming(toValue, regions)`                      | `expo-dodge/reanimated` | Animates a value in step with the system's own animation.       |
-| `useSideClearance(top, height, options?)`                 | `expo-dodge/reanimated` | Animated room to keep on each side of a band of the screen.     |
-| `sideClearance(regions, top, height, screenWidth, lead?)` | `expo-dodge/reanimated` | The same, as a worklet returning plain numbers.                 |
-| `useTopClearance(options?)`                               | `expo-dodge/reanimated` | Animated room to keep above a bar for an island in the middle.  |
-| `topClearance(regions, screenWidth)`                      | `expo-dodge/reanimated` | The same, as a worklet returning a plain number.                |
-| `addRegionsWorkletListener(worklet)`                      | `expo-dodge/reanimated` | Runs a worklet on the UI thread on every change.                |
-| `useRegions()`                                            | `expo-dodge`            | The regions as React state.                                     |
-| `useFold()`                                               | `expo-dodge`            | The fold's direction, gap and the size of each half, or `null`. |
-| `addRegionsListener(listener)`                            | `expo-dodge`            | JS-thread change listener.                                      |
-| `getRegions()`                                            | `expo-dodge`            | The current regions, synchronously.                             |
-| `isAvailable()`                                           | `expo-dodge`            | Whether this build and OS can report occlusions.                |
-| `emptyRegions`                                            | `expo-dodge`            | What builds without the native module report, such as Expo Go.  |
+### `Regions`
 
-All frames are in points (dp on Android, CSS pixels on web), in the root view's (key window's) coordinates, left to right. `verticalBar` is resolved to `'left'` or `'right'` for right-to-left layouts too. A region's `frame` already includes its `margins`.
+Everything is in points (dp on Android, CSS pixels on web), measured from the top left of the window, also in right-to-left layouts.
 
 ```ts
 type Regions = {
-  occlusions: { frame: Rect; margins: Insets }[];
-  divisions: { frame: Rect; margins: Insets }[];
-  verticalBar: 'left' | 'right' | null;
-  safeArea: Insets;
-  duration: number; // seconds until the system's animation of this change ends
-  // iOS only, otherwise null. beginTime is CACurrentMediaTime seconds; curve is cubic-bezier().
+  occlusions: Region[]; // what hides your content: the camera, the status bar column
+  divisions: Region[]; // what splits the screen: the fold
+  verticalBar: 'left' | 'right' | null; // the side of the iPhone Duo's status bar column
+  safeArea: { top: number; left: number; bottom: number; right: number };
+  duration: number; // seconds until the system's animation of this change ends, 0 for none
   animation: {
     beginTime: number;
     duration: number;
     curve: [number, number, number, number];
   } | null;
 };
+
+type Region = {
+  frame: { x: number; y: number; width: number; height: number };
+  margins: { top: number; left: number; bottom: number; right: number }; // already part of frame
+};
 ```
 
-## How it works
+## Platforms
 
-UIKit posts no notification when reserved regions move. The module adds an invisible view that fills the key window and re-reads the regions when UIKit lays it out or changes its safe area, when a trait that moves the vertical bar changes, when the window scene's geometry changes, and on hinge updates. UIKit moves these in separate callbacks, so the module reads once when the run loop turn ends and reports where they landed, with the longest animation duration seen that turn and the Core Animation animation UIKit attached to the invisible view. After each change a display link keeps reading every frame until the values hold still for 12 frames, then stops. Changes it finds while UIKit's animation still runs carry that animation and the time left, so listeners keep animating instead of jumping.
+|               | iOS 27.1 and later        | Older iOS | Android                                 | Web                              |
+| ------------- | ------------------------- | --------- | --------------------------------------- | -------------------------------- |
+| `occlusions`  | Camera, status bar column | –         | Camera cutout, navigation bar on a side | –                                |
+| `divisions`   | Fold                      | –         | Half-open fold or hinge                 | Fold, in browsers that report it |
+| `verticalBar` | Yes                       | –         | –                                       | –                                |
+| `safeArea`    | Yes                       | Yes       | Yes                                     | Yes, with `viewport-fit=cover`   |
+| `duration`    | Yes                       | Yes       | System bar animations                   | –                                |
+| `animation`   | Yes                       | Yes       | –                                       | –                                |
 
-On Android an invisible view in the window's decor view receives the window insets, and Jetpack WindowManager reports folds. A system bar animation gives the change its duration. On web the module re-reads on `resize`, and worklets run on the JS thread, as all Reanimated worklets do there.
+On iOS, everything in the first column also needs a build made with Xcode 27.1 or later. Without it, iOS 27.1 behaves like older iOS.
 
-## Example
+## Troubleshooting
 
-```sh
-cd example
-pnpm install
-pnpm ios
-```
+**The clearance is always 0.** The camera isn't reported on this device (`isAvailable()` is `false`). Pass `{ fallback: 'safeArea' }`.
 
-Six screens dodge what the system reserves: an inbox, a contact form with a keyboard toolbar, a map sheet, an address bar, a floating video and a player that parts around the fold.
+**Nothing works in Expo Go.** The native code isn't there. Make a development build.
 
-The panel at the bottom changes how they dodge: in step with your finger, eased, on a spring, by shrinking or by fading away. The screens that dodge sideways all start from the same `useSideClearance` value, in `example/demos/motion.ts`. The button on the right draws the occlusions in red, the divisions in blue and the safe area as a dashed green outline.
+**Rows dodge too early or too late.** `top` must be the position in the window. Add the height of anything above the list, such as a header.
 
-## Releasing
+**My bar covers the clock.** The clock and the status icons along the top are not occlusions. Stay below `regions.get().safeArea.top` to clear them.
 
-Every push to `main` that passes CI updates a draft GitHub release, with the next version and the notes worked out from the commits: `feat` bumps the minor version, `fix` and `perf` the patch. Notes under `## Unreleased` in `CHANGELOG.md` go on top as highlights.
+**"The regions listener must be a worklet".** Make `'worklet';` the first line of the function you pass.
 
-Publish the draft to release it. The release workflow publishes to npm with provenance, then commits the version and the notes to `main`. A pre-release goes out under the `next` tag and leaves `main` alone.
+**The safe area is 0 on web.** Add `viewport-fit=cover` to the page's viewport meta tag.
+
+**The first web render differs from the server's.** Static rendering has no window, so it reports `emptyRegions`.
+
+**Dodging stutters.** Animate `transform` and `opacity`, not `left`, `width` or `padding`, which lay the screen out again on every frame.
+
+## More
+
+- [Example app](example): six screens that dodge, each with a choice of motion.
+- [How it works](docs/how-it-works.md)
+- [Contributing and releasing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)
 
 ## License
 
