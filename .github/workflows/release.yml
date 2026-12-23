@@ -1,6 +1,7 @@
-# Publishing a GitHub release publishes that version to npm. npm trusts this workflow through OIDC
-# (set up once with `npm trust github`), so there's no token to keep, and each version carries
-# provenance pointing back to the commit it was built from.
+# Publishing a GitHub release, usually the draft ci.yml keeps ready, publishes that version to npm and
+# then records it on main. npm trusts this workflow through OIDC (set up once with `npm trust github`),
+# so there's no token to keep, and each version carries provenance pointing back to the commit it was
+# built from.
 name: Release
 
 on:
@@ -27,17 +28,56 @@ jobs:
           registry-url: https://registry.npmjs.org
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # A release tagged v0.2.0 must ship package.json's 0.2.0, or npm would get a different version
-      # than the release says.
-      - name: Check the tag matches the version
+      # The tag decides the version. package.json on main catches up in the next job,
+      # except for pre-releases.
+      - name: Set the version from the tag
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: npm version "$TAG" --no-git-tag-version --allow-same-version
+      - run: pnpm typecheck
+      - run: pnpm test
+      # Pre-releases go out under `next`, so `npm install expo-dodge` keeps getting the latest stable.
+      - run: npm publish --access public ${{ github.event.release.prerelease && '--tag next' || '' }}
+
+  # Commits the version and the release notes, with any edits made before publishing, to main.
+  record:
+    needs: publish
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          # Brings the tag, to tell which notes shipped with it.
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Update package.json and CHANGELOG.md
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          NOTES: ${{ github.event.release.body }}
+        run: |
+          npm version "$TAG" --no-git-tag-version --allow-same-version
+          # The new section takes the place of `## Unreleased`, except for notes added after the tag.
+          unreleased() { awk '/^## /{ on = $0 == "## Unreleased"; next } on'; }
+          git show "$TAG:CHANGELOG.md" | unreleased > "$RUNNER_TEMP/shipped.md"
+          later=$(unreleased < CHANGELOG.md | grep -vxFf "$RUNNER_TEMP/shipped.md" | grep . || true)
+          {
+            printf '# Changelog\n\n'
+            if [ -n "$later" ]; then printf '## Unreleased\n\n%s\n\n' "$later"; fi
+            printf '## %s\n\n%s\n\n' "${TAG#v}" "$NOTES" | tr -d '\r'
+            awk '/^## /{ on = $0 != "## Unreleased" } on' CHANGELOG.md
+          } > "$RUNNER_TEMP/changelog.md"
+          mv "$RUNNER_TEMP/changelog.md" CHANGELOG.md
+      - name: Commit to main
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          version="v$(node -p 'require("./package.json").version')"
-          if [ "$TAG" != "$version" ]; then
-            echo "::error::The release is tagged $TAG but package.json says $version."
-            exit 1
-          fi
-      - run: pnpm typecheck
-      # Pre-releases go out under `next`, so `npm install expo-dodge` keeps getting the latest stable.
-      - run: npm publish --access public ${{ github.event.release.prerelease && '--tag next' || '' }}
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --all --message "chore: Release ${TAG#v}"
+          git push

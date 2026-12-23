@@ -214,7 +214,9 @@ The panel at the bottom changes how they dodge: in step with your finger, eased,
 
 ## Releasing
 
-Bump `version` in `package.json`, move the changelog's notes under that version, push, then publish a GitHub release tagged `v<version>`. The release workflow checks the tag matches and publishes to npm with provenance; a pre-release goes out under the `next` tag.
+Every push to `main` that passes CI updates a draft GitHub release, with the next version and the notes worked out from the commits: `feat` bumps the minor version, `fix` and `perf` the patch. Notes under `## Unreleased` in `CHANGELOG.md` go on top as highlights.
+
+Publish the draft to release it. The release workflow publishes to npm with provenance, then commits the version and the notes to `main`. A pre-release goes out under the `next` tag and leaves `main` alone.
 
 ## License
 

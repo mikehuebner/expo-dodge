@@ -1,5 +1,6 @@
 # Tests the module, and lints, format-checks and typechecks it and the example, on every push to main and every
-# pull request, so a break shows up before a release instead of in the release workflow.
+# pull request, so a break shows up before a release instead of in the release workflow. Once main passes,
+# it drafts the next GitHub release; publishing that draft ships it (see release.yml).
 name: CI
 
 on:
@@ -9,6 +10,11 @@ on:
 
 permissions:
   contents: read
+
+# A newer push stops the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   typecheck:
@@ -35,3 +41,67 @@ jobs:
         working-directory: example
       - run: pnpm exec tsc --noEmit
         working-directory: example
+
+  # Keeps one draft up to date with everything since the last release. cliff.toml decides the version
+  # and which commits are listed. Notes under `## Unreleased` in CHANGELOG.md go on top as highlights;
+  # write them there instead of in the draft, which the next push replaces.
+  draft-release:
+    needs: typecheck
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The version and the notes come from the full history and its tags.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Create or update the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Re-running an old run would otherwise point the draft back at old code.
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "$GITHUB_REF_NAME has moved on to $head."
+            exit 0
+          fi
+
+          # Asks GitHub rather than the checkout, in case the draft was published during this run.
+          version=$(pnpm exec git-cliff --bumped-version)
+          if git ls-remote --exit-code origin "refs/tags/$version" > /dev/null; then
+            echo "Nothing to release since $version."
+            exit 0
+          fi
+
+          highlights=$(awk '/^## /{ on = $0 == "## Unreleased"; next } on' CHANGELOG.md)
+          {
+            if [ -n "$highlights" ]; then printf '### Highlights\n%s\n\n' "$highlights"; fi
+            pnpm exec git-cliff --bump --unreleased
+          } > "$RUNNER_TEMP/notes.md"
+
+          # Only the draft this workflow made, never one started by hand.
+          releases="repos/$GITHUB_REPOSITORY/releases"
+          id=$(gh api "$releases" --jq \
+            'map(select(.draft and .author.login == "github-actions[bot]")) | first | .id // empty')
+          if [ -n "$id" ]; then
+            method=PATCH
+            releases="$releases/$id"
+          else
+            method=POST
+          fi
+          gh api --method "$method" "$releases" --jq .html_url \
+            -F draft=true \
+            -F prerelease=false \
+            -f tag_name="$version" \
+            -f name="$version" \
+            -f target_commitish="$GITHUB_SHA" \
+            -F body=@"$RUNNER_TEMP/notes.md"

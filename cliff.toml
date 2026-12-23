@@ -1,0 +1,40 @@
+# Picks the next version and writes the release notes from the commits since the last release.
+# `feat` bumps the minor version and `fix` or `perf` the patch. A breaking change (`feat!:`) bumps the
+# major, or the minor before 1.0. Other types change nothing for people installing the package, so
+# they're left out and don't cause a release on their own.
+
+[changelog]
+body = """
+{% set repo = "https://github.com/mikehuebner/expo-dodge" -%}
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+
+{% for commit in commits -%}
+- {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | upper_first }} \
+([{{ commit.id | truncate(length=7, end="") }}]({{ repo }}/commit/{{ commit.id }}))
+{% endfor %}
+{%- endfor %}
+{% if previous.version %}
+[All changes]({{ repo }}/compare/{{ previous.version }}...{{ version }})
+{% endif %}
+"""
+trim = true
+
+[git]
+conventional_commits = true
+filter_commits = true
+# Pre-releases don't count, so a stable release lists everything since the last stable one.
+tag_pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+# The hidden numbers set the order of the groups.
+commit_parsers = [
+  # The example app isn't in the package.
+  { message = "^\\w+\\(example\\)", skip = true },
+  { field = "breaking", pattern = "true", group = "<!-- 0 -->Breaking changes" },
+  { message = "^feat", group = "<!-- 1 -->Features" },
+  { message = "^fix", group = "<!-- 2 -->Fixes" },
+  { message = "^perf", group = "<!-- 3 -->Performance" },
+]
+
+[bump]
+features_always_bump_minor = true
+breaking_always_bump_major = false
