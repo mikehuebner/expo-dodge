@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+
+### Highlights
 
 - Android: a navigation bar on the left or right side, as three-button navigation sits in landscape, is reported as an occlusion, so `useSideClearance` keeps clear of it.
 - `useSideClearance` takes a `fallback`, followed where occlusions aren't reported (iOS before 27.1, builds without the iOS 27.1 SDK, web) instead of 0: `'safeArea'` for the side safe areas, or your own derived value.
@@ -11,6 +13,25 @@
 - Fixed `useSideClearance` jumping instead of following the system's timing when a rotation changes the window's width.
 - Fixed `sideClearance` adding a region's `margins` a second time. The system's `frame` already includes them.
 - Each `expo-dodge/reanimated` export has its own file, so a tree-shaking bundler keeps only what you import. They used to ship together, because the worklets Babel plugin's output can't be dropped from a file that is in use.
+
+
+### Features
+
+- **android:** Report a side navigation bar as an occlusion ([42c6e3b](https://github.com/mikehuebner/expo-dodge/commit/42c6e3b0be3521f82d12b047c78efdf2a6cd014f))
+- Let useSideClearance follow a fallback where occlusions aren't reported ([9e5452e](https://github.com/mikehuebner/expo-dodge/commit/9e5452e85845d0d38b9840648ffb6afd7fac1205))
+- Add useTopClearance and useFold, and make every export tree-shakable ([d1fcffc](https://github.com/mikehuebner/expo-dodge/commit/d1fcffca97dd78e3c80f249f07015d2a35fe06fa))
+
+### Fixes
+
+- **ios:** Re-read the regions just after a fold or a turn ([ef3a612](https://github.com/mikehuebner/expo-dodge/commit/ef3a612b9061fb46f02c278b8ffe1c0fbd16d5df))
+- Keep useSideClearance on the system's timing through a rotation ([77176d5](https://github.com/mikehuebner/expo-dodge/commit/77176d5842bae3679a385b2624b5de638282d94e))
+- **web:** Don't leak a listener whose first call throws ([91200f9](https://github.com/mikehuebner/expo-dodge/commit/91200f9e809df1e431ba5339c763fbdb0746c980))
+- Don't miss a change while useRegions subscribes ([cf44a83](https://github.com/mikehuebner/expo-dodge/commit/cf44a83cf41cfbc9ca66f0873b99f055cd835244))
+- Open the source on Go to Definition ([855eb75](https://github.com/mikehuebner/expo-dodge/commit/855eb75c266e8e6f2c89ab37fae74213ae33c6fd))
+
+
+[All changes](https://github.com/mikehuebner/expo-dodge/compare/v0.2.0...v0.3.0)
+
 
 ## 0.2.0
 

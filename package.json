@@ -1,6 +1,6 @@
 {
   "name": "expo-dodge",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Move your UI out of the way of the camera, the status bar column and the fold, in step with the system.",
   "keywords": [
     "expo",
