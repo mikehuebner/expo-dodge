@@ -44,7 +44,12 @@ class ExpoDodgeModule extends NativeModule<Events> {
       throw new Error('ExpoDodge: addWorkletListener takes a function.');
     }
     const listener: Listener = (regions) => {
-      worklet(regions);
+      // A throwing worklet must not keep the others, or the change event, from seeing the change.
+      try {
+        worklet(regions);
+      } catch (error) {
+        reportError(error);
+      }
     };
     this.nextId += 1;
     this.worklets.set(this.nextId, listener);
@@ -90,12 +95,7 @@ class ExpoDodgeModule extends NativeModule<Events> {
     }
     this.current = next;
     for (const listener of this.worklets.values()) {
-      // A throwing worklet must not keep the others, or the change event, from seeing the change.
-      try {
-        listener(next);
-      } catch (error) {
-        reportError(error);
-      }
+      listener(next);
     }
     this.emit('change', next);
   };
