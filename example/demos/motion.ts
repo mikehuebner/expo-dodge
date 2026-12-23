@@ -1,8 +1,6 @@
-import type { Regions } from 'expo-dodge';
-import { useAnimatedRegions, useSideClearance } from 'expo-dodge/reanimated';
+import { useSideClearance } from 'expo-dodge/reanimated';
 import { useWindowDimensions } from 'react-native';
 import {
-  type DerivedValue,
   type SharedValue,
   useAnimatedStyle,
   useDerivedValue,
@@ -32,43 +30,21 @@ const tuckDistance = 48;
  */
 export function useShift(top: SharedValue<number>, height: number, motion: Motion) {
   const { lead, duration } = motions[motion];
-  const clearance = useSideClearance(top, height, { lead, duration });
-  const regions = useAnimatedRegions();
-  const { width } = useWindowDimensions();
-  const centered = useDerivedValue(() => islandBottom(regions.get(), width) > 0);
-  const left = useMotion(clearance.left, centered, motion);
-  const right = useMotion(clearance.right, centered, motion);
+  const clearance = useSideClearance(top, height, {
+    lead,
+    duration,
+    inset: gutter,
+    fallback: 'safeArea',
+  });
+  const left = useMotion(clearance.left, motion);
+  const right = useMotion(clearance.right, motion);
   return { left, right };
 }
 
-/** The highest a band may go: `edge`, or just below an island in the middle of the top edge. */
-export function useTopEdge(edge: number) {
-  const regions = useAnimatedRegions();
-  const { width } = useWindowDimensions();
-  return useDerivedValue(() => Math.max(edge, islandBottom(regions.get(), width)));
-}
-
-/**
- * Where an occlusion in the middle of the screen's width ends, or 0 without one. It is beside
- * neither end of a band, so a band can't make room for it and has to stay below it.
- */
-function islandBottom({ occlusions }: Regions, width: number) {
-  'worklet';
-  const island = occlusions.find(
-    ({ frame }) => Math.abs(frame.x + frame.width / 2 - width / 2) < 1
+function useMotion(clearance: SharedValue<number>, motion: Motion) {
+  return useDerivedValue(() =>
+    motion === 'spring' ? withSpring(clearance.get(), spring) : clearance.get()
   );
-  return island ? island.frame.y + island.frame.height : 0;
-}
-
-function useMotion(
-  clearance: SharedValue<number>,
-  centered: DerivedValue<boolean>,
-  motion: Motion
-) {
-  return useDerivedValue(() => {
-    const shift = centered.get() ? 0 : Math.max(clearance.get() - gutter, 0);
-    return motion === 'spring' ? withSpring(shift, spring) : shift;
-  });
 }
 
 /** Styles for a full-width band and the content at its two ends, dodging the chosen way. */

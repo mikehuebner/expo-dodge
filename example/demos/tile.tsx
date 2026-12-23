@@ -1,3 +1,4 @@
+import { useTopClearance } from 'expo-dodge/reanimated';
 import { useMemo } from 'react';
 import { PanResponder, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
@@ -8,7 +9,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
-import { gutter, type Motion, useShift, useTopEdge } from './motion';
+import { gutter, type Motion, useShift } from './motion';
 
 const tileWidth = 176;
 const tileHeight = 108;
@@ -26,8 +27,8 @@ export function TileDemo({ motion }: { motion: Motion }) {
   // Where it is between the left side (0) and the right (1), so it stays docked on rotation.
   const across = useSharedValue(1);
   const down = useSharedValue(260);
-  const highest = useTopEdge(gutter);
-  const top = useDerivedValue(() => clamp(down.get(), highest.get(), lowest));
+  const highest = useTopClearance({ fallback: 'safeArea' });
+  const top = useDerivedValue(() => clamp(down.get(), Math.max(highest.get(), gutter), lowest));
   const { left, right } = useShift(top, tileHeight, motion);
   const x = useDerivedValue(() =>
     clamp(gutter + across.get() * travel, gutter + left.get(), gutter + travel - right.get())

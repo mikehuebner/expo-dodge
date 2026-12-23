@@ -1,3 +1,4 @@
+import { useTopClearance } from 'expo-dodge/reanimated';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
@@ -7,7 +8,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { gutter, type Motion, useShift, useTopEdge } from './motion';
+import { gutter, type Motion, useShift } from './motion';
 
 const barHeight = 52;
 /** Keeps the bar above the motion picker while it is at the bottom. */
@@ -23,10 +24,10 @@ export function BarDemo({ motion }: { motion: Motion }) {
   const { height } = useWindowDimensions();
   const [atTop, setAtTop] = useState(false);
   const raised = useSharedValue(0);
-  const topEdge = useTopEdge(24);
+  const highest = useTopClearance({ fallback: 'safeArea' });
   const top = useDerivedValue(() => {
     const bottom = height - bottomEdge - barHeight;
-    return bottom + (topEdge.get() - bottom) * raised.get();
+    return bottom + (Math.max(highest.get(), 24) - bottom) * raised.get();
   });
   const { left, right } = useShift(top, barHeight, motion);
 

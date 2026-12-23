@@ -1,5 +1,4 @@
-import { useRegions } from 'expo-dodge';
-import { useAnimatedRegions } from 'expo-dodge/reanimated';
+import { useFold, useRegions } from 'expo-dodge';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -18,18 +17,17 @@ const radius = 32;
  */
 export function FoldDemo({ motion }: { motion: Motion }) {
   const { width, height } = useWindowDimensions();
-  const wide = width > height;
+  const fold = useFold();
+  const wide = fold ? fold.direction === 'row' : width > height;
   // A layout choice, not something that moves, so React state is fine here. The same room is kept
   // on both sides so the card's middle stays on the fold.
   const { safeArea } = useRegions();
   const side = Math.max(safeArea.left, safeArea.right) + gutter;
-  const regions = useAnimatedRegions();
+  const part = fold ? fold.gap / 2 : 0;
 
-  const parted = useDerivedValue(() => {
-    const fold = regions.get().divisions.find(({ frame }) => frame.width < frame.height === wide);
-    const thickness = fold ? Math.min(fold.frame.width, fold.frame.height) : 0;
-    return motion === 'spring' ? withSpring(thickness / 2, spring) : withTiming(thickness / 2);
-  });
+  const parted = useDerivedValue(() =>
+    motion === 'spring' ? withSpring(part, spring) : withTiming(part)
+  );
   const firstStyle = useAnimatedStyle(() => partStyle(-parted.get(), wide));
   const secondStyle = useAnimatedStyle(() => partStyle(parted.get(), wide));
 
