@@ -16,8 +16,20 @@ export type Insets = {
 /** An area the system reserves on screen. */
 export type Region = {
   frame: Rect;
-  /** The spacing the system suggests keeping between content and the region. */
+  /** The spacing the system suggests keeping around the region, already included in `frame`. */
   margins: Insets;
+};
+
+/** A fold that splits the screen in two, sized to lay out one pane on each side of it. */
+export type Fold = {
+  /** `row` when the panes sit side by side, `column` when they stack. Fits `flexDirection`. */
+  direction: 'row' | 'column';
+  /** The room to leave between the panes, with the spacing the system suggests. */
+  gap: number;
+  /** The width of the left pane, or the height of the top one, up to the screen's edge. */
+  first: number;
+  /** The width of the right pane, or the height of the bottom one, up to the screen's edge. */
+  second: number;
 };
 
 export type Regions = {

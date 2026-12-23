@@ -3,7 +3,13 @@
 ## Unreleased
 
 - Android: a navigation bar on the left or right side, as three-button navigation sits in landscape, is reported as an occlusion, so `useSideClearance` keeps clear of it.
-- `useSideClearance` takes a `fallback` derived value, followed where occlusions aren't reported (iOS before 27.1, builds without the iOS 27.1 SDK, web) instead of 0.
+- `useSideClearance` takes a `fallback`, followed where occlusions aren't reported (iOS before 27.1, builds without the iOS 27.1 SDK, web) instead of 0: `'safeArea'` for the side safe areas, or your own derived value.
+- `useSideClearance` takes an `inset`, the padding the content already has, and returns only the room it still needs.
+- `useTopClearance` and `topClearance`: how far down a full-width bar must start to clear an island in the middle of the top edge.
+- `useFold`: the fold's direction, gap and the size of each half, ready for a two-pane layout.
+- Fixed `sideClearance` and `useSideClearance` treating an island in the middle of the screen as if it were on the right, which pushed a bar more than half the screen aside on an upright iPhone.
+- Fixed `sideClearance` adding a region's `margins` a second time. The system's `frame` already includes them.
+- Each `expo-dodge/reanimated` export has its own file, so a tree-shaking bundler keeps only what you import. They used to ship together, because the worklets Babel plugin's output can't be dropped from a file that is in use.
 
 ## 0.2.0
 

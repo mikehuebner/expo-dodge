@@ -89,15 +89,47 @@ stepping aside; with `lead: 0` it steps aside only once it overlaps, over 220 ms
 it). The first value and every change under Reduce Motion land at once. For the raw numbers in your
 own worklet, call `sideClearance(regions, top, height, screenWidth, lead?)`.
 
-Where occlusions aren't reported (iOS before 27.1, a build without the iOS 27.1 SDK, web), both
-sides stay 0. Pass `{ fallback }`, a derived value of `{ left, right }`, to keep room there instead,
-such as the side safe-area insets, which cover the camera and the rail at every height:
+- `{ inset: 16 }` takes off the 16 points of padding your row already has, so it only moves the rest
+  of the way.
+- `{ fallback: 'safeArea' }` keeps clear of the side safe areas where occlusions aren't reported (iOS
+  before 27.1, a build without the iOS 27.1 SDK, web). Both sides stay 0 there without it. For other
+  room, pass a derived value of `{ left, right }`.
+
+### A bar that goes all the way up
+
+On an upright iPhone the island sits in the middle, beside neither end of a full-width bar, so moving
+the ends in doesn't help. `useTopClearance` returns how far down to start instead, and 0 when nothing
+sits there, as in landscape or on the iPhone Duo.
 
 ```tsx
-const insets = useSafeAreaInsets();
-const fallback = useDerivedValue(() => ({ left: insets.left, right: insets.right }));
-const { left, right } = useSideClearance(top, 56, { fallback });
+import { useSideClearance, useTopClearance } from 'expo-dodge/reanimated';
+
+const highest = useTopClearance({ fallback: 'safeArea' });
+const top = useDerivedValue(() => Math.max(y.get(), highest.get()));
+const { left, right } = useSideClearance(top, 52);
 ```
+
+As with the sides, `{ fallback: 'safeArea' }` stays below the top safe area where occlusions aren't
+reported. Without it the result is 0 there, even under an island.
+
+### Two panes around the fold
+
+```tsx
+import { useFold } from 'expo-dodge';
+
+const fold = useFold();
+if (fold) {
+  return (
+    <View style={{ flex: 1, flexDirection: fold.direction, gap: fold.gap }}>
+      <View style={{ flexBasis: fold.first }}>{/* … */}</View>
+      <View style={{ flexBasis: fold.second }}>{/* … */}</View>
+    </View>
+  );
+}
+```
+
+It is `null` while nothing splits the screen, as when an iPhone Duo lies flat. The sizes are for a
+view that fills the window.
 
 ### Your own worklet
 
@@ -121,28 +153,30 @@ The worklet also runs once with the current regions right after you subscribe.
 ```tsx
 import { useRegions } from 'expo-dodge';
 
-const { verticalBar, divisions } = useRegions();
-const twoPanes = divisions.length > 0;
+const { verticalBar, safeArea } = useRegions();
 ```
 
 Fine for choosing a layout. For anything that moves, use the Reanimated API.
 
 ## API
 
-| Export                                                    | From                    | What it does                                                   |
-| --------------------------------------------------------- | ----------------------- | -------------------------------------------------------------- |
-| `useAnimatedRegions()`                                    | `expo-dodge/reanimated` | Shared value with the live regions, updated on the UI thread.  |
-| `withSystemTiming(toValue, regions)`                      | `expo-dodge/reanimated` | Animates a value in step with the system's own animation.      |
-| `useSideClearance(top, height, options?)`                 | `expo-dodge/reanimated` | Animated room to keep on each side of a band of the screen.    |
-| `sideClearance(regions, top, height, screenWidth, lead?)` | `expo-dodge/reanimated` | The same, as a worklet returning plain numbers.                |
-| `addRegionsWorkletListener(worklet)`                      | `expo-dodge/reanimated` | Runs a worklet on the UI thread on every change.               |
-| `useRegions()`                                            | `expo-dodge`            | The regions as React state.                                    |
-| `addRegionsListener(listener)`                            | `expo-dodge`            | JS-thread change listener.                                     |
-| `getRegions()`                                            | `expo-dodge`            | The current regions, synchronously.                            |
-| `isAvailable()`                                           | `expo-dodge`            | Whether this build and OS can report occlusions.               |
-| `emptyRegions`                                            | `expo-dodge`            | What builds without the native module report, such as Expo Go. |
+| Export                                                    | From                    | What it does                                                    |
+| --------------------------------------------------------- | ----------------------- | --------------------------------------------------------------- |
+| `useAnimatedRegions()`                                    | `expo-dodge/reanimated` | Shared value with the live regions, updated on the UI thread.   |
+| `withSystemTiming(toValue, regions)`                      | `expo-dodge/reanimated` | Animates a value in step with the system's own animation.       |
+| `useSideClearance(top, height, options?)`                 | `expo-dodge/reanimated` | Animated room to keep on each side of a band of the screen.     |
+| `sideClearance(regions, top, height, screenWidth, lead?)` | `expo-dodge/reanimated` | The same, as a worklet returning plain numbers.                 |
+| `useTopClearance(options?)`                               | `expo-dodge/reanimated` | Animated room to keep above a bar for an island in the middle.  |
+| `topClearance(regions, screenWidth)`                      | `expo-dodge/reanimated` | The same, as a worklet returning a plain number.                |
+| `addRegionsWorkletListener(worklet)`                      | `expo-dodge/reanimated` | Runs a worklet on the UI thread on every change.                |
+| `useRegions()`                                            | `expo-dodge`            | The regions as React state.                                     |
+| `useFold()`                                               | `expo-dodge`            | The fold's direction, gap and the size of each half, or `null`. |
+| `addRegionsListener(listener)`                            | `expo-dodge`            | JS-thread change listener.                                      |
+| `getRegions()`                                            | `expo-dodge`            | The current regions, synchronously.                             |
+| `isAvailable()`                                           | `expo-dodge`            | Whether this build and OS can report occlusions.                |
+| `emptyRegions`                                            | `expo-dodge`            | What builds without the native module report, such as Expo Go.  |
 
-All frames are in points (dp on Android, CSS pixels on web), in the root view's (key window's) coordinates, left to right. `verticalBar` is resolved to `'left'` or `'right'` for right-to-left layouts too.
+All frames are in points (dp on Android, CSS pixels on web), in the root view's (key window's) coordinates, left to right. `verticalBar` is resolved to `'left'` or `'right'` for right-to-left layouts too. A region's `frame` already includes its `margins`.
 
 ```ts
 type Regions = {

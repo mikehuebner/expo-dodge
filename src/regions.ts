@@ -1,4 +1,4 @@
-import type { Insets, Rect, Region, Regions } from './ExpoDodge.types';
+import type { Fold, Insets, Rect, Region, Regions } from './ExpoDodge.types';
 
 /** What builds without the native module report: nothing reserved and no safe area. */
 export const emptyRegions: Regions = {
@@ -21,6 +21,28 @@ export function sameRegions(a: Regions, b: Regions): boolean {
     sameList(a.occlusions, b.occlusions) &&
     sameList(a.divisions, b.divisions)
   );
+}
+
+/** The panes on each side of the first division, or `null` without one. */
+export function foldIn({ divisions }: Regions, width: number, height: number): Fold | null {
+  if (divisions.length === 0) {
+    return null;
+  }
+  const { frame } = divisions[0];
+  if (frame.width < frame.height) {
+    return {
+      direction: 'row',
+      gap: frame.width,
+      first: frame.x,
+      second: width - frame.x - frame.width,
+    };
+  }
+  return {
+    direction: 'column',
+    gap: frame.height,
+    first: frame.y,
+    second: height - frame.y - frame.height,
+  };
 }
 
 function sameList(a: Region[], b: Region[]): boolean {

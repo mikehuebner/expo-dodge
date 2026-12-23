@@ -1,11 +1,13 @@
 import type { EventSubscription } from 'expo';
 import { useEffect, useState } from 'react';
+import { useWindowDimensions } from 'react-native';
 
-import type { Regions, RegionsChangeEvent } from './ExpoDodge.types';
+import type { Fold, Regions, RegionsChangeEvent } from './ExpoDodge.types';
 import ExpoDodge from './ExpoDodgeModule';
-import { emptyRegions, sameRegions } from './regions';
+import { emptyRegions, foldIn, sameRegions } from './regions';
 
 export type {
+  Fold,
   Insets,
   Rect,
   Region,
@@ -59,4 +61,24 @@ export function useRegions(): Regions {
     return () => subscription.remove();
   }, []);
   return regions;
+}
+
+/**
+ * The fold as two panes to lay out, or `null` while nothing splits the screen, as when an iPhone Duo
+ * lies flat. Re-renders when it changes. Sizes are for a view that fills the window.
+ * @example
+ * ```tsx
+ * const fold = useFold();
+ * return (
+ *   <View style={{ flex: 1, flexDirection: fold?.direction, gap: fold?.gap }}>
+ *     <View style={fold ? { flexBasis: fold.first } : { flex: 1 }} />
+ *     {fold ? <View style={{ flexBasis: fold.second }} /> : null}
+ *   </View>
+ * );
+ * ```
+ */
+export function useFold(): Fold | null {
+  const regions = useRegions();
+  const { width, height } = useWindowDimensions();
+  return foldIn(regions, width, height);
 }
