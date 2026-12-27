@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `useSideClearance` takes `tabBar: true`, for content on a screen with a native tab bar. The iPhone Duo moves the tab bar into the status bar column and iOS doesn't report it, so content used to slide under it. With the option it keeps clear of the column at every height.
+
 ## 0.3.0
 
 ### Highlights

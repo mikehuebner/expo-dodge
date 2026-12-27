@@ -116,6 +116,14 @@ const { left, right } = useSideClearance(top, toolbarHeight, { fallback: 'safeAr
 
 [`example/demos/keyboard.tsx`](example/demos/keyboard.tsx) has a complete one, using `react-native-keyboard-controller`.
 
+### A row on a screen with tabs
+
+The iPhone Duo moves a native tab bar into the status bar column, below the clock. iOS doesn't report the tab bar as an occlusion, so say that there is one:
+
+```tsx
+const { left, right } = useSideClearance(top, rowHeight, { tabBar: true, fallback: 'safeArea' });
+```
+
 ### A bar that can go all the way up
 
 On an upright iPhone the island is in the middle, so moving a bar's ends in doesn't help. It has to stop below the island instead:
@@ -164,12 +172,13 @@ These run on the UI thread. Use them for anything that moves.
 
 Returns `{ left, right }`, two shared values with the room a band of the screen needs on each side. `top` is a shared value with the band's top edge, measured from the top of the window.
 
-| Option     | Default | What it does                                                                                                                                                                      |
-| ---------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fallback` | none    | The room to keep where the camera isn't reported (see [Platforms](#platforms)): `'safeArea'`, or your own derived value of `{ left, right }`. Without it both sides stay 0 there. |
-| `inset`    | `0`     | Padding your content already has, taken off the result.                                                                                                                           |
-| `lead`     | `32`    | How many points before contact the band starts to step aside, so it is clear when it arrives. With `0` it waits for contact, then moves over `duration`.                          |
-| `duration` | `220`   | Milliseconds a move takes with `lead: 0`. Moves the system makes, such as a rotation, always follow the system's timing.                                                          |
+| Option     | Default | What it does                                                                                                                                                                                                        |
+| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fallback` | none    | The room to keep where the camera isn't reported (see [Platforms](#platforms)): `'safeArea'`, or your own derived value of `{ left, right }`. Without it both sides stay 0 there.                                   |
+| `inset`    | `0`     | Padding your content already has, taken off the result.                                                                                                                                                             |
+| `lead`     | `32`    | How many points before contact the band starts to step aside, so it is clear when it arrives. With `0` it waits for contact, then moves over `duration`.                                                            |
+| `tabBar`   | `false` | For content on a screen with a native tab bar: keeps clear of the iPhone Duo's status bar column at every height, since the tab bar sits in it. Leave it out where the tab bar is hidden or covered, as in a sheet. |
+| `duration` | `220`   | Milliseconds a move takes with `lead: 0`. Moves the system makes, such as a rotation, always follow the system's timing.                                                                                            |
 
 #### `useTopClearance(options?)`
 
@@ -194,7 +203,7 @@ const subscription = addRegionsWorkletListener((regions) => {
 });
 ```
 
-#### `sideClearance(regions, top, height, screenWidth, lead?)` and `topClearance(regions, screenWidth)`
+#### `sideClearance(regions, top, height, screenWidth, lead?, tabBar?)` and `topClearance(regions, screenWidth)`
 
 The plain math behind the two hooks, as worklets that return numbers. `lead` is 0 here unless you pass it. They have no `fallback` or `inset`.
 
@@ -261,6 +270,8 @@ type Region = {
 On iOS, everything in the first column also needs a build made with Xcode 27.1 or later. Without it, iOS 27.1 behaves like older iOS.
 
 ## Troubleshooting
+
+**My content sits under the tab bar on an iPhone Duo.** Pass `{ tabBar: true }` to `useSideClearance`.
 
 **The clearance is always 0.** The camera isn't reported on this device (`isAvailable()` is `false`). Pass `{ fallback: 'safeArea' }`.
 

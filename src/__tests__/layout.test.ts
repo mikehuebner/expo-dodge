@@ -36,6 +36,23 @@ test('a band steps aside gradually within the lead', () => {
   assert.deepEqual(sideClearance(duo, 174 + 32, 50, 466, 32), { left: 0, right: 0 });
 });
 
+test('with a tab bar in the status column a band keeps clear of it at every height', () => {
+  // The tab bar's pill spans 442 to 654 here.
+  assert.deepEqual(sideClearance(duo, 500, 50, 466, 32), { left: 0, right: 0 });
+  assert.deepEqual(sideClearance(duo, 500, 50, 466, 32, true), { left: 0, right: 84 });
+  const onLeft: Regions = {
+    ...emptyRegions,
+    verticalBar: 'left',
+    safeArea: { ...none, left: 84, bottom: 34 },
+  };
+  assert.deepEqual(sideClearance(onLeft, 500, 50, 466, 32, true), { left: 84, right: 0 });
+});
+
+test('without a status column a tab bar needs no room at the sides', () => {
+  const sideways: Regions = { ...emptyRegions, safeArea: { ...none, left: 59, right: 59 } };
+  assert.deepEqual(sideClearance(sideways, 300, 50, 852, 32, true), { left: 0, right: 0 });
+});
+
 test('an island in the middle pushes a band down, not sideways', () => {
   assert.deepEqual(sideClearance(upright, 0, 60, 393), { left: 0, right: 0 });
   assert.equal(topClearance(upright, 393), 51);

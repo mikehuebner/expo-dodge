@@ -8,19 +8,22 @@ export type SideClearance = { left: number; right: number };
  * clear the occlusions overlapping it. Only regions overlapping the band count, so a band below the
  * iPhone Duo's status column gets the full width. A region within `lead` points of the band counts in
  * part, more the closer it is. One across the middle of the screen, such as an upright iPhone's
- * island, is beside neither end, so it doesn't count: stay below it with `topClearance`. A worklet,
- * for use in `useDerivedValue` or `useAnimatedStyle`.
+ * island, is beside neither end, so it doesn't count: stay below it with `topClearance`. With
+ * `tabBar` the iPhone Duo's status column counts at every height, since a native tab bar sits lower
+ * in it and iOS doesn't report that. A worklet, for use in `useDerivedValue` or `useAnimatedStyle`.
  */
 export function sideClearance(
   regions: Regions,
   top: number,
   height: number,
   screenWidth: number,
-  lead = 0
+  lead = 0,
+  tabBar = false
 ): SideClearance {
   'worklet';
-  let left = 0;
-  let right = 0;
+  const { verticalBar, safeArea } = regions;
+  let left = tabBar && verticalBar === 'left' ? safeArea.left : 0;
+  let right = tabBar && verticalBar === 'right' ? safeArea.right : 0;
   const middle = screenWidth / 2;
   for (const { frame } of regions.occlusions) {
     if (frame.x < middle && frame.x + frame.width > middle) {

@@ -31,6 +31,12 @@ export type SideClearanceOptions = {
    */
   inset?: number;
   /**
+   * Set it for content on a screen with a native tab bar. The iPhone Duo moves the tab bar into the
+   * status column, below the clock, and iOS doesn't report it, so the band keeps clear of the
+   * column at every height. Leave it out where the tab bar is hidden or covered, as in a sheet. Defaults to false.
+   */
+  tabBar?: boolean;
+  /**
    * The room to keep where occlusions aren't reported (iOS before 27.1, builds without the iOS 27.1
    * SDK, web): the safe area's sides, which cover the camera at every height, or your own value,
    * followed as it changes. Without it both sides stay 0 there.
@@ -55,7 +61,7 @@ export type SideClearanceOptions = {
 export function useSideClearance(
   top: SharedValue<number>,
   height: number,
-  { duration = 220, lead = 32, inset = 0, fallback }: SideClearanceOptions = {}
+  { duration = 220, lead = 32, inset = 0, tabBar = false, fallback }: SideClearanceOptions = {}
 ): { left: SharedValue<number>; right: SharedValue<number> } {
   const regions = useAnimatedRegions();
   const available = isAvailable();
@@ -67,7 +73,7 @@ export function useSideClearance(
       const current = regions.get();
       let room: SideClearance = { left: 0, right: 0 };
       if (available) {
-        room = sideClearance(current, top.get(), height, width, lead);
+        room = sideClearance(current, top.get(), height, width, lead, tabBar);
       } else if (fallback === 'safeArea') {
         room = current.safeArea;
       } else if (fallback) {
