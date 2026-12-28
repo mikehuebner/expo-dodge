@@ -65,13 +65,16 @@ export function useRegions(): Regions {
 /**
  * The fold as two panes to lay out, or `null` while nothing splits the screen, as when an iPhone Duo
  * lies flat. Re-renders when it changes. Sizes are for a view that fills the window.
+ *
+ * Size the panes with `flex`, not `flexBasis` or `width`: React Native can keep a pane's old basis
+ * when the fold changes, which leaves the pane at the wrong size or 0 wide.
  * @example
  * ```tsx
  * const fold = useFold();
  * return (
  *   <View style={{ flex: 1, flexDirection: fold?.direction, gap: fold?.gap }}>
- *     <View style={fold ? { flexBasis: fold.first } : { flex: 1 }} />
- *     {fold ? <View style={{ flexBasis: fold.second }} /> : null}
+ *     <View style={{ flex: fold ? fold.first : 1 }} />
+ *     {fold ? <View style={{ flex: fold.second }} /> : null}
  *   </View>
  * );
  * ```

@@ -142,11 +142,13 @@ import { useFold } from 'expo-dodge';
 const fold = useFold();
 return (
   <View style={{ flex: 1, flexDirection: fold?.direction, gap: fold?.gap }}>
-    <View style={fold ? { flexBasis: fold.first } : { flex: 1 }}>{/* … */}</View>
-    {fold ? <View style={{ flexBasis: fold.second }}>{/* … */}</View> : null}
+    <View style={{ flex: fold ? fold.first : 1 }}>{/* … */}</View>
+    {fold ? <View style={{ flex: fold.second }}>{/* … */}</View> : null}
   </View>
 );
 ```
+
+Size the panes with `flex`, not `flexBasis` or `width`: React Native can keep a pane's old basis when the fold changes, which leaves the pane at the wrong size or 0 wide.
 
 ### Your own animation
 
