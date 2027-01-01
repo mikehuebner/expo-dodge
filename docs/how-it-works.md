@@ -15,7 +15,7 @@ Libraries that report through the JS thread, such as `react-native-safe-area-con
 
 Code: [`ios/RegionsObserver.swift`](../ios/RegionsObserver.swift)
 
-**Noticing a change.** UIKit posts no notification when reserved regions move. An invisible view fills the key window, and the module reads the regions again when:
+**Noticing a change.** An invisible view fills the key window and reads the reserved regions in `updateConstraints()`. UIKit tracks that read and runs the method again when a region changes, however late, as when a Live Activity returns to the column after a fold. The module reads the regions again then, and when:
 
 - UIKit lays that view out or changes its safe area
 - a trait that moves the vertical bar changes

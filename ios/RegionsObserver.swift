@@ -94,12 +94,12 @@ internal struct RegionsAnimation {
 }
 
 /// Watches the key window and reports whenever a reserved region, the vertical bar or the safe
-/// area changes. UIKit posts no notification for reserved regions, so the observer re-reads them
-/// whenever something that can move them happens: a layout or safe-area change of a probe view that
-/// fills the window, a vertical bar trait change, a change of the window scene's geometry, or a
-/// hinge update. After each change a display link keeps reading every frame until the regions hold
-/// still, which follows moves that UIKit drives frame by frame, and then stops so an idle app pays
-/// nothing.
+/// area changes. A probe view fills the window and reads the reserved regions in
+/// `updateConstraints()`, which UIKit runs again when they change. The observer also re-reads them on
+/// a layout or safe-area change of the probe, a vertical bar trait change, a change of the window
+/// scene's geometry, and a hinge update. After each change a display link keeps reading every frame
+/// until the regions hold still, which follows moves that UIKit drives frame by frame, and then stops
+/// so an idle app pays nothing.
 internal final class RegionsObserver: NSObject {
   static var isAvailable: Bool {
     // 9127.0.85 is the UIKit version in the iOS 27.1 SDK, the first with reserved regions. Checking
@@ -375,10 +375,28 @@ private func side(of edge: UIVerticalBarEdge, in window: UIWindow) -> String? {
 }
 #endif
 
-/// An empty view that fills the window and calls back whenever UIKit lays it out or changes its
-/// safe area, which is when the window's regions may have moved.
+/// An empty view that fills the window and calls back whenever a reserved region changes, UIKit lays
+/// it out or its safe area changes.
 private final class ProbeView: UIView {
   var onChange: (() -> Void)?
+
+  // Without this, UIKit skips `updateConstraints` in a window that has no constraints.
+  override class var requiresConstraintBasedLayout: Bool {
+    return true
+  }
+
+  override func updateConstraints() {
+    #if canImport(UIKit, _version: 9127.0.85)
+    if #available(iOS 27.1, *) {
+      // UIKit tracks what is read here and runs this again once it changes. Layout isn't enough: it
+      // can run just before the new regions are readable, as when a Live Activity returns after a fold.
+      _ = reservedRegions(kind: .occlusion)
+      _ = reservedRegions(kind: .division)
+    }
+    #endif
+    super.updateConstraints()
+    onChange?()
+  }
 
   override func layoutSubviews() {
     super.layoutSubviews()
